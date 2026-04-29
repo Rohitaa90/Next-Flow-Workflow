@@ -1,0 +1,127 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  clerkId   String   @unique // Clerk user ID
+  email     String?  @unique // Optional for now
+  name      String?
+  
+  workflows Workflow[]
+  runs      WorkflowRun[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Workflow {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  name        String
+  description String?
+  
+  // Workflow structure (nodes + edges)
+  nodes       Json // Array of node objects
+  edges       Json // Array of edge objects
+  
+  // Metadata
+  isPublic    Boolean  @default(false)
+  tags        String[] @default([])
+  
+  // Execution metadata
+  runs        WorkflowRun[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model WorkflowRun {
+  id            String   @id @default(cuid())
+  workflowId    String
+  workflow      Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Execution scope
+  scope         String   @default("full") // "full", "partial", "single"
+  nodeIds       String[] @default([]) // Only for "partial" or "single"
+  
+  // Execution status
+  status        String   @default("running") // "running", "success", "failed", "partial"
+  startTime     DateTime @default(now())
+  endTime       DateTime?
+  duration      Int? // in milliseconds
+  
+  // Error information
+  errorMessage  String?
+  
+  // Results
+  nodeResults   NodeResult[]
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  @@index([workflowId])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model NodeResult {
+  id          String   @id @default(cuid())
+  runId       String
+  run         WorkflowRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  
+  nodeId      String   // Reference to node in workflow
+  nodeType    String   // e.g., "textInput", "runLLM", etc.
+  
+  // Execution metadata
+  status      String   @default("idle") // "idle", "running", "success", "failed"
+  startTime   DateTime?
+  endTime     DateTime?
+  duration    Int? // in milliseconds
+  executionLevel Int? // Which parallel level this node executed in (0-indexed)
+  
+  // Data
+  inputs      Json? // Input values for this node
+  output      Json? // Output from this node
+  
+  // Error information
+  errorMessage String?
+  errorStack   String?
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@index([runId])
+  @@index([nodeId])
+}
+
+model Preset {
+  id        String   @id @default(cuid())
+  
+  name      String
+  description String?
+  
+  // Workflow structure
+  nodes     Json
+  edges     Json
+  
+  category  String   @default("templates")
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

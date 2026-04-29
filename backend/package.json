@@ -1,0 +1,44 @@
+{
+  "name": "nextflow-backend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3001",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint src --ext .ts,.tsx",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:studio": "prisma studio",
+    "trigger:dev": "trigger.dev dev"
+  },
+  "dependencies": {
+    "@clerk/nextjs": "^5.0.0",
+    "@google/generative-ai": "^0.3.0",
+    "@prisma/client": "^5.7.0",
+    "@trigger.dev/sdk": "^3.0.0",
+    "ffmpeg-static": "^5.3.0",
+    "fluent-ffmpeg": "^2.1.3",
+    "next": "15.0.0",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "transloadit": "^4.10.0",
+    "zod": "^3.22.4"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.39",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^8.56.0",
+    "eslint-config-next": "16.2.4",
+    "prisma": "^5.7.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "prisma": {
+    "seed": "ts-node prisma/seed.ts"
+  }
+}
