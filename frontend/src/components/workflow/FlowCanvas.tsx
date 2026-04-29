@@ -650,6 +650,66 @@ export const FlowCanvas = () => {
               <Play size={14} />
               {executionLoading ? 'Running...' : 'Run Workflow'}
            </button>
+           {/* Run Selected Button - Only show when nodes are selected */}
+           {nodes.filter(n => n.selected).length > 0 && (
+             <button 
+               onClick={async () => {
+                 try {
+                   const selectedNodes = nodes.filter(n => n.selected);
+                   
+                   if (selectedNodes.length === 0) {
+                     toast.error('No nodes selected');
+                     return;
+                   }
+
+                   let id = workflowId;
+                   if (!id) {
+                     const timestamp = new Date().toLocaleTimeString();
+                     toast.info('Saving workflow...');
+                     const savedWorkflow = await saveWorkflow(
+                       `Workflow - ${timestamp}`,
+                       'Auto-saved workflow',
+                       nodes,
+                       edges
+                     );
+                     if (savedWorkflow?.id) {
+                       id = savedWorkflow.id;
+                       setWorkflowId(id);
+                       toast.success('Workflow saved!');
+                     } else {
+                       throw new Error('Failed to auto-save workflow');
+                     }
+                   }
+                   
+                   if (!id) throw new Error('Workflow ID not available');
+
+                   const selectedNodeIds = selectedNodes.map(n => n.id);
+                   
+                   toast.info(`Executing ${selectedNodeIds.length} selected node(s)...`);
+                   
+                   const token = await getToken();
+                   if (!token) throw new Error('Not authenticated');
+
+                   const response = await workflowsApi.execute(id, 'partial', token, selectedNodeIds);
+
+                   if (!response.success) {
+                     throw new Error(response.error || 'Failed to execute selected nodes');
+                   }
+
+                   toast.success('Selected nodes executed successfully!');
+                 } catch (err) {
+                   const message = err instanceof Error ? err.message : 'Execution failed';
+                   console.error('Execution failed:', err);
+                   toast.error(message);
+                 }
+               }}
+               disabled={executionLoading || workflowLoading}
+               className="px-4 py-2 bg-gradient-to-r from-purple-600 to-pink-600 text-white font-bold text-xs rounded-lg hover:from-purple-500 hover:to-pink-500 cursor-pointer transition-all shadow-lg uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+             >
+               <Play size={14} />
+               Run Selected ({nodes.filter(n => n.selected).length})
+             </button>
+           )}
            <button 
              onClick={() => setShowHistory(true)}
              className="px-4 py-2 bg-[#1B1B1B] border border-[#2E2E2E] text-[#F6F6F6] font-bold text-xs rounded-lg hover:bg-[#262626] cursor-pointer transition-all shadow-lg uppercase tracking-wider flex items-center gap-2"

@@ -1,8 +1,10 @@
-import { TriggerConfig } from "@trigger.dev/sdk/v3";
+import { defineConfig } from "@trigger.dev/sdk";
 
-export const config: TriggerConfig = {
-  project: "galaxy-ai",
+export default defineConfig({
+  project: "proj_xiqwpwhvtunracjgqhvt",
   logLevel: "log",
+  maxDuration: 300,
+  dirs: ["src/triggers"],
   retries: {
     enabledInDev: true,
     default: {
@@ -12,5 +14,4 @@ export const config: TriggerConfig = {
       factor: 2,
     },
   },
-  triggerUrl: process.env.TRIGGER_URL || "http://localhost:3030",
-};
+});

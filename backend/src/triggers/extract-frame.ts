@@ -1,4 +1,4 @@
-import { task } from '@trigger.dev/sdk/v3';
+import { task } from "@trigger.dev/sdk";
 import {
   downloadFile,
   extractFrame,
@@ -109,12 +109,11 @@ export async function extractFrameImpl(input: ExtractFrameTaskInput) {
 }
 
 /**
- * Trigger.dev task wrapper
- * Use for async queueing via Trigger.dev
+ * Trigger.dev v4 task
  */
 export const extractFrameTask = task({
   id: 'extract-frame',
-  run: async (input: ExtractFrameTaskInput) => {
-    return extractFrameImpl(input);
+  run: async (payload: ExtractFrameTaskInput) => {
+    return extractFrameImpl(payload);
   },
 });

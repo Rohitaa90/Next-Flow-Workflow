@@ -42,3 +42,6 @@ public/media/
 
 # OS
 Thumbs.db
+
+# Trigger.dev
+.trigger/

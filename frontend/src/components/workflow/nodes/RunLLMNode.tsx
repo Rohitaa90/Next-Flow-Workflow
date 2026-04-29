@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { AdvancedNodeWrapper } from "../AdvancedNodeWrapper";
 import { useReactFlow } from '@xyflow/react';
 import { useToast } from "@/context/ToastContext";
@@ -20,7 +20,7 @@ export const RunLLMNode = React.memo(({ id, data, selected, executionStatus, wor
   const toast = useToast();
   const [systemPrompt, setSystemPrompt] = useState(data?.systemPrompt || "");
   const [userMessage, setUserMessage] = useState(data?.userMessage || "");
-  const [result, setResult] = useState<string | null>(data?.output || null);
+  const [result, setResult] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(data?.errorMessage || null);
   const [loading, setLoading] = useState(false);
   const [isRetrying, setIsRetrying] = useState(false);
@@ -34,79 +34,45 @@ export const RunLLMNode = React.memo(({ id, data, selected, executionStatus, wor
     { id: "output", label: "Output", type: "output" as const, position: Position.Right, dataType: "text" as const },
   ];
 
+  // Save data to node when user types
+  useEffect(() => {
+    setNodes((nds) =>
+      nds.map((n) =>
+        n.id === id
+          ? { ...n, data: { ...n.data, systemPrompt, userMessage } }
+          : n
+      )
+    );
+  }, [systemPrompt, userMessage, id, setNodes]);
+
+  // Update result from execution - handle both string and object
+  useEffect(() => {
+    if (data?.output) {
+      // If output is object with 'output' property, extract it
+      if (typeof data.output === 'object' && data.output.output) {
+        setResult(data.output.output);
+      } else if (typeof data.output === 'string') {
+        setResult(data.output);
+      } else {
+        // Fallback: stringify object
+        setResult(JSON.stringify(data.output));
+      }
+    }
+    if (data?.errorMessage) setErrorMessage(data.errorMessage);
+  }, [data?.output, data?.errorMessage]);
+
   const handleExecute = async () => {
     if (!userMessage.trim()) {
       toast.error("Please enter user message");
       return;
     }
 
-    setLoading(true);
-    setErrorMessage(null);
-    try {
-      const response = await fetch("http://localhost:3001/api/trigger", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          taskType: "llm",
-          input: {
-            systemPrompt: systemPrompt || undefined,
-            userMessage,
-            images: data?.connectedImages || [],
-          },
-        }),
-      });
-
-      const result = await response.json();
-      
-      console.log('[RunLLMNode] Response:', result);
-      console.log('[RunLLMNode] result.success:', result.success);
-      console.log('[RunLLMNode] result.data:', result.data);
-      console.log('[RunLLMNode] result.data?.output:', result.data?.output);
-
-      if (result.success && result.data?.output) {
-        const output = result.data.output;
-        setResult(output);
-
-        // Save to node
-        setNodes((nodes) =>
-          nodes.map((node) =>
-            node.id === id
-              ? {
-                  ...node,
-                  data: {
-                    ...node.data,
-                    systemPrompt,
-                    userMessage,
-                    output,
-                    errorMessage: null,
-                  },
-                }
-              : node
-          )
-        );
-
-        toast.success("LLM response generated!");
-      } else {
-        throw new Error(result.error || "Failed to generate response");
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Execution failed";
-      setErrorMessage(message);
-      
-      // Save error to node
-      setNodes((nodes) =>
-        nodes.map((node) =>
-          node.id === id
-            ? { ...node, data: { ...node.data, errorMessage: message } }
-            : node
-        )
-      );
-      
-      toast.error(message);
-      console.error(error);
-    } finally {
-      setLoading(false);
+    if (onRunNode) {
+      await onRunNode();
+      return;
     }
+
+    toast.error("Please use the Execute button in the toolbar to run the workflow");
   };
 
   const handleRetry = async () => {

@@ -4,7 +4,7 @@
  */
 
 import { NodeExecutionResult } from './schema';
-import { generateLLMResponseTask, generateLLMResponseImpl } from '@/triggers/generate-llm-response';
+import { generateLLMResponse, generateLLMResponseImpl } from '@/triggers/llm';
 import { cropImageTask, cropImageImpl } from '@/triggers/crop-image';
 import { extractFrameTask, extractFrameImpl } from '@/triggers/extract-frame';
 
@@ -18,21 +18,23 @@ export async function executeLLMNode(
   const startTime = Date.now();
 
   try {
-    console.log(`[LLM Executor] Starting Trigger.dev task for node ${nodeId}`);
+    console.log(`[LLM Executor] Triggering Trigger.dev task for node ${nodeId}`);
     console.log(`[LLM Executor] Inputs:`, inputs);
 
-    // Queue task via Trigger.dev
-    const taskOutput = await generateLLMResponseTask.trigger({
+    // Trigger Trigger.dev task and wait for result
+    const handle = await generateLLMResponse.triggerAndWait({
       systemPrompt: inputs.systemPrompt,
       userMessage: inputs.userMessage || '',
+      images: inputs.images || [],
     });
 
-    console.log(`[LLM Executor] Task output:`, taskOutput);
+    console.log(`[LLM Executor] Task handle:`, handle);
 
     const duration = Date.now() - startTime;
 
-    // taskOutput should now be the actual result from the LLM task
-    if (taskOutput && typeof taskOutput === 'object' && 'success' in taskOutput) {
+    // Check task result
+    if (handle.ok && handle.output) {
+      const taskOutput = handle.output;
       if (taskOutput.success) {
         console.log(`[LLM Executor] Success:`, taskOutput.output);
         return {
@@ -58,25 +60,15 @@ export async function executeLLMNode(
         };
       }
     } else {
-      // Unexpected response format
-      console.warn(`[LLM Executor] Unexpected response format:`, taskOutput);
-      return {
-        nodeId,
-        nodeType: 'runLLM',
-        status: 'error',
-        errorMessage: `Unexpected task response: ${JSON.stringify(taskOutput)}`,
-        duration,
-        startTime: new Date(Date.now() - duration),
-        endTime: new Date(),
-      };
+      throw new Error(handle.error || 'Task execution failed');
     }
   } catch (error) {
     const duration = Date.now() - startTime;
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
 
-    console.error(`[LLM Executor] Task execution failed:`, errorMessage, error);
+    console.error(`[LLM Executor] Trigger.dev task failed:`, errorMessage);
 
-    // Fallback to direct implementation if Trigger.dev task fails
+    // Fallback to direct implementation
     console.log(`[LLM Executor] Falling back to direct implementation...`);
     try {
       const fallbackOutput = await generateLLMResponseImpl({
@@ -123,11 +115,11 @@ export async function executeCropImageNode(
   const startTime = Date.now();
 
   try {
-    console.log(`[Crop Executor] Starting Trigger.dev task for node ${nodeId}`);
+    console.log(`[Crop Executor] Triggering Trigger.dev task for node ${nodeId}`);
     console.log(`[Crop Executor] Inputs:`, inputs);
 
-    // Queue task via Trigger.dev
-    const taskResult = await cropImageTask.trigger({
+    // Trigger Trigger.dev task and wait for result
+    const handle = await cropImageTask.triggerAndWait({
       imageUrl: inputs.imageUrl || '',
       xPercent: inputs.xPercent,
       yPercent: inputs.yPercent,
@@ -135,38 +127,43 @@ export async function executeCropImageNode(
       heightPercent: inputs.heightPercent,
     });
 
-    console.log(`[Crop Executor] Task result:`, taskResult);
+    console.log(`[Crop Executor] Task handle:`, handle);
 
     const duration = Date.now() - startTime;
 
-    if (taskResult.success) {
-      return {
-        nodeId,
-        nodeType: 'cropImage',
-        status: 'success',
-        output: taskResult.output,
-        duration,
-        startTime: new Date(Date.now() - duration),
-        endTime: new Date(),
-      };
+    if (handle.ok && handle.output) {
+      const taskResult = handle.output;
+      if (taskResult.success) {
+        return {
+          nodeId,
+          nodeType: 'cropImage',
+          status: 'success',
+          output: taskResult.output,
+          duration,
+          startTime: new Date(Date.now() - duration),
+          endTime: new Date(),
+        };
+      } else {
+        return {
+          nodeId,
+          nodeType: 'cropImage',
+          status: 'error',
+          errorMessage: taskResult.error || 'Crop task failed',
+          duration,
+          startTime: new Date(Date.now() - duration),
+          endTime: new Date(),
+        };
+      }
     } else {
-      return {
-        nodeId,
-        nodeType: 'cropImage',
-        status: 'error',
-        errorMessage: taskResult.error || 'Crop task failed',
-        duration,
-        startTime: new Date(Date.now() - duration),
-        endTime: new Date(),
-      };
+      throw new Error(handle.error || 'Task execution failed');
     }
   } catch (error) {
     const duration = Date.now() - startTime;
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
 
-    console.error(`[Crop Executor] Task execution failed:`, errorMessage);
+    console.error(`[Crop Executor] Trigger.dev task failed:`, errorMessage);
 
-    // Fallback to direct implementation if Trigger.dev task fails
+    // Fallback to direct implementation
     console.log(`[Crop Executor] Falling back to direct implementation...`);
     try {
       const fallbackResult = await cropImageImpl({
@@ -215,47 +212,52 @@ export async function executeExtractFrameNode(
   const startTime = Date.now();
 
   try {
-    console.log(`[Extract Executor] Starting Trigger.dev task for node ${nodeId}`);
+    console.log(`[Extract Executor] Triggering Trigger.dev task for node ${nodeId}`);
     console.log(`[Extract Executor] Inputs:`, inputs);
 
-    // Queue task via Trigger.dev
-    const taskResult = await extractFrameTask.trigger({
+    // Trigger Trigger.dev task and wait for result
+    const handle = await extractFrameTask.triggerAndWait({
       videoUrl: inputs.videoUrl || '',
       timestamp: inputs.timestamp,
     });
 
-    console.log(`[Extract Executor] Task result:`, taskResult);
+    console.log(`[Extract Executor] Task handle:`, handle);
 
     const duration = Date.now() - startTime;
 
-    if (taskResult.success) {
-      return {
-        nodeId,
-        nodeType: 'extractFrame',
-        status: 'success',
-        output: taskResult.output,
-        duration,
-        startTime: new Date(Date.now() - duration),
-        endTime: new Date(),
-      };
+    if (handle.ok && handle.output) {
+      const taskResult = handle.output;
+      if (taskResult.success) {
+        return {
+          nodeId,
+          nodeType: 'extractFrame',
+          status: 'success',
+          output: taskResult.output,
+          duration,
+          startTime: new Date(Date.now() - duration),
+          endTime: new Date(),
+        };
+      } else {
+        return {
+          nodeId,
+          nodeType: 'extractFrame',
+          status: 'error',
+          errorMessage: taskResult.error || 'Extract frame task failed',
+          duration,
+          startTime: new Date(Date.now() - duration),
+          endTime: new Date(),
+        };
+      }
     } else {
-      return {
-        nodeId,
-        nodeType: 'extractFrame',
-        status: 'error',
-        errorMessage: taskResult.error || 'Extract frame task failed',
-        duration,
-        startTime: new Date(Date.now() - duration),
-        endTime: new Date(),
-      };
+      throw new Error(handle.error || 'Task execution failed');
     }
   } catch (error) {
     const duration = Date.now() - startTime;
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
 
-    console.error(`[Extract Executor] Task execution failed:`, errorMessage);
+    console.error(`[Extract Executor] Trigger.dev task failed:`, errorMessage);
 
-    // Fallback to direct implementation if Trigger.dev task fails
+    // Fallback to direct implementation
     console.log(`[Extract Executor] Falling back to direct implementation...`);
     try {
       const fallbackResult = await extractFrameImpl({

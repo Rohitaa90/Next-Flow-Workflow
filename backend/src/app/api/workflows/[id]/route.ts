@@ -26,6 +26,15 @@ export async function OPTIONS() {
 export const GET = withAuthAndErrorHandling(async (userId, request, context: any) => {
   const workflowId = context?.params?.id || (request.nextUrl.pathname.split('/').pop() as string);
 
+  // Find user by clerkId to get internal database id
+  const user = await prisma.user.findUnique({
+    where: { clerkId: userId },
+  });
+
+  if (!user) {
+    throw new UnauthorizedError('User not found');
+  }
+
   const workflow = await prisma.workflow.findUnique({
     where: { id: workflowId },
     include: {
@@ -39,7 +48,8 @@ export const GET = withAuthAndErrorHandling(async (userId, request, context: any
     throw new NotFoundError('Workflow not found');
   }
 
-  if (workflow.userId !== userId && !workflow.isPublic) {
+  // Compare with internal database id, not clerkId
+  if (workflow.userId !== user.id && !workflow.isPublic) {
     throw new UnauthorizedError('You do not have access to this workflow');
   }
 
@@ -53,6 +63,15 @@ export const GET = withAuthAndErrorHandling(async (userId, request, context: any
 export const PUT = withAuthAndErrorHandling(async (userId, request, context: any) => {
   const workflowId = context?.params?.id || (request.nextUrl.pathname.split('/').pop() as string);
 
+  // Find user by clerkId to get internal database id
+  const user = await prisma.user.findUnique({
+    where: { clerkId: userId },
+  });
+
+  if (!user) {
+    throw new UnauthorizedError('User not found');
+  }
+
   const workflow = await prisma.workflow.findUnique({
     where: { id: workflowId },
   });
@@ -61,7 +80,8 @@ export const PUT = withAuthAndErrorHandling(async (userId, request, context: any
     throw new NotFoundError('Workflow not found');
   }
 
-  if (workflow.userId !== userId) {
+  // Compare with internal database id, not clerkId
+  if (workflow.userId !== user.id) {
     throw new UnauthorizedError('You can only update your own workflows');
   }
 
@@ -89,6 +109,15 @@ export const PUT = withAuthAndErrorHandling(async (userId, request, context: any
 export const DELETE = withAuthAndErrorHandling(async (userId, request, context: any) => {
   const workflowId = context?.params?.id || (request.nextUrl.pathname.split('/').pop() as string);
 
+  // Find user by clerkId to get internal database id
+  const user = await prisma.user.findUnique({
+    where: { clerkId: userId },
+  });
+
+  if (!user) {
+    throw new UnauthorizedError('User not found');
+  }
+
   const workflow = await prisma.workflow.findUnique({
     where: { id: workflowId },
   });
@@ -97,7 +126,8 @@ export const DELETE = withAuthAndErrorHandling(async (userId, request, context: 
     throw new NotFoundError('Workflow not found');
   }
 
-  if (workflow.userId !== userId) {
+  // Compare with internal database id, not clerkId
+  if (workflow.userId !== user.id) {
     throw new UnauthorizedError('You can only delete your own workflows');
   }
 

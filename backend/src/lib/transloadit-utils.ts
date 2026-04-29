@@ -1,4 +1,4 @@
-import Transloadit from 'transloadit';
+import { Transloadit } from 'transloadit';
 import fs from 'fs';
 import path from 'path';
 
@@ -29,21 +29,46 @@ export async function uploadToTransloadit(
 ): Promise<string> {
   try {
     const transloadit = initializeTransloadit();
-    const fileStream = fs.createReadStream(filePath);
 
     console.log(`[Transloadit] Uploading ${fileName} to bucket ${bucket}`);
 
-    const response = await transloadit.addFile(fileName, fileStream).send();
+    // Create assembly with file upload
+    const assembly = await transloadit.createAssembly({
+      files: {
+        file: filePath,
+      },
+      params: {
+        steps: {
+          ':original': {
+            robot: '/upload/handle',
+          },
+          'export': {
+            use: ':original',
+            robot: '/s3/store',
+            credentials: 'my_s3_credentials',
+            path: `${bucket}/${fileName}`,
+          },
+        },
+      },
+    });
 
-    if (!response.ok) {
-      throw new Error(`Upload failed: ${response.error || 'Unknown error'}`);
-    }
+    console.log('[Transloadit] Assembly created:', assembly.assembly_id);
 
-    // Extract public URL from response
-    // Transloadit returns assembly info with file URLs
-    const fileUrl = extractPublicUrl(response, fileName);
+    // Wait for assembly to complete
+    const result = await transloadit.replayAssembly({
+      assembly_id: assembly.assembly_id,
+      notify_url: '',
+    });
+
+    // Extract public URL from result
+    const fileUrl = extractPublicUrl(result, fileName);
 
     if (!fileUrl) {
+      // Fallback: use assembly SSL URL if available
+      if (assembly.assembly_ssl_url) {
+        console.log(`[Transloadit] Using assembly URL as fallback`);
+        return assembly.assembly_ssl_url;
+      }
       throw new Error('Could not extract public URL from Transloadit response');
     }
 
@@ -81,38 +106,32 @@ export async function uploadExtractedFrame(
 
 /**
  * Extract public URL from Transloadit response
- * Transloadit returns different response formats depending on configuration
  */
 function extractPublicUrl(response: any, fileName: string): string | null {
-  // Check if response has assembly_results with uploaded files
-  if (response.assembly_results) {
-    // Look through all results for our uploaded file
-    for (const result of Object.values(response.assembly_results)) {
-      const resultArray = result as any[];
-      if (Array.isArray(resultArray)) {
-        for (const item of resultArray) {
-          if (item.name === fileName && item.ssl_url) {
+  // Check if response has results with uploaded files
+  if (response.results) {
+    for (const stepName in response.results) {
+      const stepResults = response.results[stepName];
+      if (Array.isArray(stepResults)) {
+        for (const item of stepResults) {
+          if (item.ssl_url) {
             return item.ssl_url;
+          }
+          if (item.url) {
+            return item.url;
           }
         }
       }
     }
   }
 
-  // Check for direct file URLs in response
-  if (response.file && response.file.ssl_url) {
-    return response.file.ssl_url;
+  // Check for assembly URL
+  if (response.assembly_ssl_url) {
+    return response.assembly_ssl_url;
   }
 
-  // Check for temporary URL (if file was just uploaded)
-  if (response.temp_url) {
-    return response.temp_url;
-  }
-
-  // Fallback: construct URL from known pattern
-  // This depends on Transloadit template configuration
-  if (response.assembly_id) {
-    return `https://s3.amazonaws.com/${process.env.TRANSLOADIT_BUCKET || 'galaxy-ai-media'}/${fileName}`;
+  if (response.assembly_url) {
+    return response.assembly_url;
   }
 
   return null;

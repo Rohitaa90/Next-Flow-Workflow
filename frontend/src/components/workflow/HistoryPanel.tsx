@@ -380,16 +380,46 @@ export const HistoryPanel = ({ isOpen, onClose, workflowId, onRetry }: HistoryPa
                       Nodes Executed ({selectedRun.nodeResults.length})
                     </p>
                     <div className="space-y-2">
-                      {selectedRun.nodeResults.map((result, idx) => (
+                      {selectedRun.nodeResults.map((result: any, idx: number) => (
                         <motion.div 
                           key={idx}
                           initial={{ opacity: 0, x: -10 }}
                           animate={{ opacity: 1, x: 0 }}
                           transition={{ delay: idx * 0.05 }}
-                          className="text-xs p-2 bg-white/5 border border-[#2E2E2E] rounded-lg"
+                          className="text-xs p-3 bg-white/5 border border-[#2E2E2E] rounded-lg hover:bg-white/10 transition-all"
                         >
-                          <p className="font-semibold text-[#F6F6F6]">{result.nodeId}</p>
-                          <p className="text-[#737373] mt-1">{result.status || 'Completed'}</p>
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <span className="text-base">{result.statusIcon || '○'}</span>
+                              <div>
+                                <p className="font-bold text-[#F6F6F6]">{result.nodeType || result.nodeId}</p>
+                                <p className="text-[10px] text-[#737373] mt-0.5">{result.nodeId}</p>
+                              </div>
+                            </div>
+                            <span className="text-[10px] font-semibold text-blue-400 bg-blue-500/20 px-2 py-1 rounded">
+                              {result.durationText || '-'}
+                            </span>
+                          </div>
+                          
+                          {/* Output Preview */}
+                          {result.outputPreview && (
+                            <div className="mt-2 pt-2 border-t border-[#2E2E2E]">
+                              <p className="text-[9px] text-[#737373] uppercase font-bold mb-1">Output</p>
+                              <p className="text-[11px] text-[#A3A3A3] font-mono bg-black/30 p-2 rounded">
+                                {result.outputPreview}
+                              </p>
+                            </div>
+                          )}
+                          
+                          {/* Error Message */}
+                          {result.errorMessage && (
+                            <div className="mt-2 pt-2 border-t border-red-500/20">
+                              <p className="text-[9px] text-red-400 uppercase font-bold mb-1">Error</p>
+                              <p className="text-[11px] text-red-300 font-mono bg-red-900/20 p-2 rounded">
+                                {result.errorMessage}
+                              </p>
+                            </div>
+                          )}
                         </motion.div>
                       ))}
                     </div>

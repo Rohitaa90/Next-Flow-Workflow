@@ -1,4 +1,4 @@
-import { task } from '@trigger.dev/sdk/v3';
+import { task } from "@trigger.dev/sdk";
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { getAIProvider } from '../lib/ai-provider';
 

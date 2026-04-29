@@ -28,13 +28,13 @@ export const TextInputNodeData = z.object({
 
 export const UploadImageNodeData = z.object({
   label: z.string(),
-  value: z.string().url().optional(), // URL to uploaded image
+  value: z.string().optional(), // URL to uploaded image
   executionStatus: z.enum(['idle', 'running', 'success', 'error']).optional(),
 });
 
 export const UploadVideoNodeData = z.object({
   label: z.string(),
-  value: z.string().url().optional(), // URL to uploaded video
+  value: z.string().optional(), // URL to uploaded video
   executionStatus: z.enum(['idle', 'running', 'success', 'error']).optional(),
 });
 
@@ -54,14 +54,14 @@ export const CropImageNodeData = z.object({
   y: z.number().default(0),
   width: z.number().default(512),
   height: z.number().default(512),
-  output: z.string().url().optional(), // Cropped image URL
+  output: z.string().optional(), // Cropped image URL
   executionStatus: z.enum(['idle', 'running', 'success', 'error']).optional(),
 });
 
 export const ExtractFrameNodeData = z.object({
   label: z.string(),
   timestamp: z.string().default('00:00:01'),
-  output: z.string().url().optional(), // Extracted frame URL
+  output: z.string().optional(), // Extracted frame URL
   executionStatus: z.enum(['idle', 'running', 'success', 'error']).optional(),
 });
 

@@ -4,6 +4,55 @@ import { successResponse, withAuthAndErrorHandling } from '@/lib/auth-helpers';
 import { NotFoundError, UnauthorizedError } from '@/lib/errors';
 
 /**
+ * Format node results into tree structure for display
+ */
+function formatNodeResultsTree(nodeResults: any[]): any[] {
+  return nodeResults.map((result) => {
+    const statusIcon = 
+      result.status === 'success' ? '✓' : 
+      result.status === 'failed' ? '✗' : 
+      result.status === 'running' ? '⟳' : '○';
+    
+    const durationText = result.duration 
+      ? `${(result.duration / 1000).toFixed(1)}s` 
+      : '-';
+
+    // Format output preview (truncate if too long)
+    let outputPreview = '';
+    if (result.output) {
+      if (typeof result.output === 'string') {
+        outputPreview = result.output.length > 100 
+          ? result.output.substring(0, 100) + '...' 
+          : result.output;
+      } else if (result.output.output) {
+        // Handle nested output object
+        const text = typeof result.output.output === 'string' 
+          ? result.output.output 
+          : JSON.stringify(result.output.output);
+        outputPreview = text.length > 100 
+          ? text.substring(0, 100) + '...' 
+          : text;
+      } else {
+        outputPreview = JSON.stringify(result.output).substring(0, 100);
+      }
+    }
+
+    return {
+      nodeId: result.nodeId,
+      nodeType: result.nodeType,
+      status: result.status,
+      statusIcon,
+      duration: result.duration,
+      durationText,
+      outputPreview,
+      fullOutput: result.output,
+      errorMessage: result.errorMessage,
+      executionLevel: result.executionLevel,
+    };
+  });
+}
+
+/**
  * Retry logic for database connection issues
  */
 async function withDatabaseRetry<T>(
@@ -144,8 +193,31 @@ export const GET = withAuthAndErrorHandling(async (userId, request, context: any
       }
     }
 
+    // Format runs with tree structure for node results
+    const formattedRuns = runs.map((run: any) => ({
+      id: run.id,
+      workflowId: run.workflowId,
+      scope: run.scope,
+      nodeIds: run.nodeIds,
+      status: run.status,
+      startTime: run.startTime,
+      endTime: run.endTime,
+      duration: run.duration,
+      errorMessage: run.errorMessage,
+      createdAt: run.createdAt,
+      // Format node results with tree structure
+      nodeResults: formatNodeResultsTree(run.nodeResults || []),
+      // Add summary stats
+      summary: {
+        totalNodes: run.nodeResults?.length || 0,
+        successCount: run.nodeResults?.filter((n: any) => n.status === 'success').length || 0,
+        failedCount: run.nodeResults?.filter((n: any) => n.status === 'failed').length || 0,
+        totalDuration: run.duration || 0,
+      },
+    }));
+
     const response = successResponse({
-      runs,
+      runs: formattedRuns,
       pagination: {
         page,
         limit,

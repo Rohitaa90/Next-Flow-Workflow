@@ -97,10 +97,10 @@ export const workflowsApi = {
   delete: (id: string, token?: string) =>
     apiRequest(`/api/workflows/${id}`, { method: 'DELETE' }, token),
   
-  execute: (id: string, scope?: string, token?: string) =>
+  execute: (id: string, scope?: string, token?: string, nodeIds?: string[]) =>
     apiRequest(`/api/workflows/${id}/execute`, {
       method: 'POST',
-      body: { scope },
+      body: { scope, nodeIds },
     }, token),
   
   history: (id: string, page: number = 1, limit: number = 10, token?: string) =>

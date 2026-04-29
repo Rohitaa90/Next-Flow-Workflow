@@ -1,4 +1,4 @@
-import { task } from '@trigger.dev/sdk/v3';
+import { task } from "@trigger.dev/sdk";
 import {
   downloadFile,
   cropImage,
@@ -112,12 +112,11 @@ export async function cropImageImpl(input: CropImageTaskInput) {
 }
 
 /**
- * Trigger.dev task wrapper
- * Use for async queueing via Trigger.dev
+ * Trigger.dev v4 task
  */
 export const cropImageTask = task({
   id: 'crop-image',
-  run: async (input: CropImageTaskInput) => {
-    return cropImageImpl(input);
+  run: async (payload: CropImageTaskInput) => {
+    return cropImageImpl(payload);
   },
 });

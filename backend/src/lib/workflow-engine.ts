@@ -203,7 +203,9 @@ export class WorkflowExecutionEngine {
     edges: Edge[],
     previousResults: Map<string, NodeExecutionResult>,
   ): Record<string, any> {
-    const inputs: Record<string, any> = {};
+    // Start with node's own data values as defaults
+    const inputs: Record<string, any> = { ...node.data };
+    const connectedInputs: Record<string, any> = {};
 
     // Get all incoming edges (dependencies)
     const incomingEdges = edges.filter((e) => e.target === node.id);
@@ -217,27 +219,41 @@ export class WorkflowExecutionEngine {
       if (sourceResult && sourceResult.status === 'success' && sourceResult.output) {
         // Get the output type based on source node type
         const outputType = NODE_OUTPUT_TYPES[sourceNode.type];
+        const targetHandle = (edge as any).targetHandle;
 
-        // Store output with appropriate key
+        // Store output with appropriate key based on target handle or output type
         if (outputType === 'image') {
-          inputs.images = inputs.images || [];
-          if (typeof sourceResult.output === 'string') {
-            inputs.images.push(sourceResult.output);
-          } else if (sourceResult.output.url) {
-            inputs.images.push(sourceResult.output.url);
+          // For LLM node, use 'images' handle
+          if (targetHandle === 'images' || node.type === 'runLLM') {
+            connectedInputs.images = connectedInputs.images || [];
+            if (typeof sourceResult.output === 'string') {
+              connectedInputs.images.push(sourceResult.output);
+            } else if (sourceResult.output.url) {
+              connectedInputs.images.push(sourceResult.output.url);
+            }
+          } else if (targetHandle === 'imageUrl' || node.type === 'cropImage') {
+            connectedInputs.imageUrl = typeof sourceResult.output === 'string' 
+              ? sourceResult.output 
+              : sourceResult.output.url;
           }
         } else if (outputType === 'text') {
-          inputs.userMessage = sourceResult.output;
+          // For LLM node, check target handle to distinguish system_prompt vs user_message
+          if (targetHandle === 'system_prompt' || targetHandle === 'systemPrompt') {
+            connectedInputs.systemPrompt = sourceResult.output;
+          } else if (targetHandle === 'user_message' || targetHandle === 'userMessage') {
+            connectedInputs.userMessage = sourceResult.output;
+          } else {
+            // Default: use as userMessage
+            connectedInputs.userMessage = sourceResult.output;
+          }
         } else if (outputType === 'video') {
-          inputs.videoUrl = sourceResult.output;
+          connectedInputs.videoUrl = sourceResult.output;
         }
       }
     }
 
-    // Merge with node's own data values
-    Object.assign(inputs, node.data);
-
-    return inputs;
+    // Connected inputs override node data (priority to connections)
+    return { ...inputs, ...connectedInputs };
   }
 
   /**
