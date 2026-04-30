@@ -23,12 +23,15 @@ function initFFmpegPath() {
   // Fallback: try require.resolve at runtime
   try {
     const ffmpegStaticPath = require.resolve('ffmpeg-static');
-    const ffmpegExePath = ffmpegStaticPath.replace(/index\.js$/, 'ffmpeg.exe');
-    if (fs.existsSync(ffmpegExePath)) {
-      const normalizedPath = path.normalize(ffmpegExePath);
-      console.log(`[FFmpeg] Found via require.resolve: ${normalizedPath}`);
-      ffmpeg.setFfmpegPath(normalizedPath);
-      return;
+    // Check if it's a valid string path
+    if (typeof ffmpegStaticPath === 'string' && ffmpegStaticPath.length > 0) {
+      const ffmpegExePath = ffmpegStaticPath.replace(/index\.js$/, 'ffmpeg.exe');
+      if (fs.existsSync(ffmpegExePath)) {
+        const normalizedPath = path.normalize(ffmpegExePath);
+        console.log(`[FFmpeg] Found via require.resolve: ${normalizedPath}`);
+        ffmpeg.setFfmpegPath(normalizedPath);
+        return;
+      }
     }
   } catch (e) {
     console.warn('[FFmpeg] Error with require.resolve:', e);
