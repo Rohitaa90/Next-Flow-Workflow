@@ -1,8 +1,9 @@
 import { task } from "@trigger.dev/sdk";
 import { generateLLMResponse } from './llm';
-import { cropImageTask } from './crop-image';
-import { extractFrameTask } from './extract-frame';
+import { cropImageImpl } from './crop-image';
+import { extractFrameImpl } from './extract-frame';
 import { prisma } from '@/lib/prisma';
+import { WorkflowExecutionEngine } from '@/lib/workflow-engine';
 
 interface WorkflowExecutionInput {
   workflowId: string;
@@ -12,9 +13,11 @@ interface WorkflowExecutionInput {
     nodes: Array<{
       nodeId: string;
       nodeType: string;
-      inputs: Record<string, any>;
+      nodeData: Record<string, any>;
     }>;
   }>;
+  nodes: Array<any>;
+  edges: Array<any>;
 }
 
 interface NodeExecutionResult {
@@ -35,16 +38,23 @@ interface NodeExecutionResult {
 export const executeWorkflow = task({
   id: 'execute-workflow',
   run: async (input: WorkflowExecutionInput) => {
-    console.log(`[Workflow Task] Starting execution for workflow ${input.workflowId}, run ${input.runId}`);
+    const sanitizeId = (id: string) => String(id).replace(/[\n\r]/g, ' ');
+    console.log(`[Workflow Task] Starting execution for workflow ${sanitizeId(input.workflowId)}, run ${sanitizeId(input.runId)}`);
+    console.log(`[Workflow Task] Nodes:`, input.nodes.map((n: any) => ({ id: sanitizeId(n.id), type: sanitizeId(n.type) })));
+    console.log(`[Workflow Task] Edges:`, input.edges.map((e: any) => ({ source: sanitizeId(e.source), target: sanitizeId(e.target) })));
     
     const allResults: NodeExecutionResult[] = [];
     const nodeOutputs = new Map<string, any>();
     const workflowStartTime = Date.now();
 
     try {
+      // Create execution engine for input resolution
+      const engine = new WorkflowExecutionEngine(input.nodes, input.edges);
+
       // Execute each level sequentially, but nodes within level in parallel
       for (const level of input.executionLevels) {
-        console.log(`[Workflow Task] Executing level ${level.level} with ${level.nodes.length} nodes`);
+        const sanitizeLevel = (val: number) => String(val).replace(/[\n\r]/g, ' ');
+        console.log(`[Workflow Task] Executing level ${sanitizeLevel(level.level)} with ${sanitizeLevel(level.nodes.length)} nodes`);
         
         // Separate input nodes from processing nodes
         const inputNodes = level.nodes.filter(n => 
@@ -57,33 +67,53 @@ export const executeWorkflow = task({
         // Execute input nodes immediately (no tasks)
         const inputResults: NodeExecutionResult[] = [];
         for (const node of inputNodes) {
-          const resolvedInputs = resolveInputs(node.inputs, nodeOutputs);
-          const result = await executeInputNode(node.nodeId, node.nodeType, resolvedInputs);
+          const result = await executeInputNode(node.nodeId, node.nodeType, node.nodeData);
           inputResults.push(result);
           if (result.status === 'success' && result.output) {
-            nodeOutputs.set(result.nodeId, result.output);
+            nodeOutputs.set(String(result.nodeId), result.output);
+            const sanitizedNodeId = String(result.nodeId).replace(/[\n\r]/g, ' ');
+          console.log(`[Workflow Task] Stored output for node ${sanitizedNodeId}:`, result.output.substring ? result.output.substring(0, 50) : result.output);
           }
         }
 
         // Execute processing nodes sequentially (Trigger.dev v4 limitation)
-        // .trigger() + .wait() pattern doesn't work as expected in v4
         const processingResults: NodeExecutionResult[] = [];
         
         for (const node of processingNodes) {
-          const resolvedInputs = resolveInputs(node.inputs, nodeOutputs);
+          // Resolve inputs using the engine with current node outputs
+          const fullNode = input.nodes.find((n: any) => String(n.id) === String(node.nodeId));
+          const sanitizedNodeId = String(node.nodeId).replace(/[\n\r]/g, ' ');
+          const sanitizedNodeType = String(node.nodeType).replace(/[\n\r]/g, ' ');
+          console.log(`[Workflow Task] Processing node ${sanitizedNodeId} (${sanitizedNodeType})`);
+          console.log(`[Workflow Task] Full node found:`, fullNode ? `${String(fullNode.type).replace(/[\n\r]/g, ' ')}(${String(fullNode.id).replace(/[\n\r]/g, ' ')})` : 'NOT FOUND');
+          console.log(`[Workflow Task] Current nodeOutputs:`, Array.from(nodeOutputs.keys()).map(k => String(k).replace(/[\n\r]/g, ' ')));
+          
+          if (!fullNode) {
+            const sanitizeNotFound = (val: string) => String(val).replace(/[\n\r]/g, ' ');
+            console.error(`[Workflow Task] Node ${sanitizeNotFound(node.nodeId)} not found in input.nodes`);
+            continue;
+          }
+          
+          // Convert nodeOutputs to previousResults format for resolveNodeInputs
+          const previousResults = new Map<string, any>();
+          for (const [nodeId, output] of nodeOutputs) {
+            previousResults.set(nodeId, {
+              nodeId,
+              status: 'success',
+              output,
+            });
+          }
+          
+          const resolvedInputs = engine.resolveNodeInputs(fullNode, input.nodes, input.edges, previousResults);
+          const sanitizedNodeId2 = String(node.nodeId).replace(/[\n\r]/g, ' ');
+          console.log(`[Workflow Task] Resolved inputs for ${sanitizedNodeId2}:`, resolvedInputs);
+          
           const result = await executeProcessingNodeDirect(node.nodeId, node.nodeType, resolvedInputs);
           processingResults.push(result);
           
           // Store output immediately
           if (result.status === 'success' && result.output) {
-            nodeOutputs.set(result.nodeId, result.output);
-          }
-        }
-        
-        // Store outputs from processing nodes
-        for (const result of processingResults) {
-          if (result.status === 'success' && result.output) {
-            nodeOutputs.set(result.nodeId, result.output);
+            nodeOutputs.set(String(result.nodeId), result.output);
           }
         }
 
@@ -109,7 +139,8 @@ export const executeWorkflow = task({
           });
         }
 
-        console.log(`[Workflow Task] Level ${level.level} completed`);
+        const sanitizeLevelEnd = (val: number) => String(val).replace(/[\n\r]/g, ' ');
+        console.log(`[Workflow Task] Level ${sanitizeLevelEnd(level.level)} completed`);
       }
 
       const workflowDuration = Date.now() - workflowStartTime;
@@ -127,7 +158,7 @@ export const executeWorkflow = task({
         },
       });
 
-      console.log(`[Workflow Task] Workflow execution completed successfully`);
+      console.log('[Workflow Task] Workflow execution completed successfully');
       
       return {
         success: true,
@@ -136,7 +167,8 @@ export const executeWorkflow = task({
       };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Workflow execution failed';
-      console.error(`[Workflow Task] Error:`, errorMessage);
+      const sanitizeTaskErr = (val: string) => String(val).replace(/[\n\r]/g, ' ');
+      console.error(`[Workflow Task] Error: ${sanitizeTaskErr(errorMessage)}`);
       
       // Update workflow run with error
       await prisma.workflowRun.update({
@@ -159,42 +191,21 @@ export const executeWorkflow = task({
 });
 
 /**
- * Resolve inputs by replacing node references with actual outputs
- */
-function resolveInputs(
-  inputs: Record<string, any>,
-  nodeOutputs: Map<string, any>
-): Record<string, any> {
-  const resolved: Record<string, any> = { ...inputs };
-  
-  // If inputs contain references to other nodes, resolve them
-  for (const [key, value] of Object.entries(resolved)) {
-    if (typeof value === 'string' && value.startsWith('node:')) {
-      const nodeId = value.substring(5);
-      if (nodeOutputs.has(nodeId)) {
-        resolved[key] = nodeOutputs.get(nodeId);
-      }
-    }
-  }
-  
-  return resolved;
-}
-
-/**
  * Execute input nodes (no Trigger.dev task needed)
  */
 async function executeInputNode(
   nodeId: string,
   nodeType: string,
-  inputs: Record<string, any>
+  nodeData: Record<string, any>
 ): Promise<NodeExecutionResult> {
   const startTime = Date.now();
 
   try {
-    console.log(`[Workflow Task] Executing input node ${nodeId} of type ${nodeType}`);
+    const sanitizeInput = (val: string) => String(val).replace(/[\n\r]/g, ' ');
+    console.log(`[Workflow Task] Executing input node ${sanitizeInput(nodeId)} of type ${sanitizeInput(nodeType)}`);
 
     if (nodeType === 'textInput') {
-      const textValue = inputs.value || inputs.label || '';
+      const textValue = nodeData?.value || nodeData?.label || '';
       return {
         nodeId,
         nodeType,
@@ -207,7 +218,7 @@ async function executeInputNode(
     }
 
     if (nodeType === 'uploadImage') {
-      const imageUrl = inputs.value || '';
+      const imageUrl = nodeData?.value || '';
       if (!imageUrl) {
         return {
           nodeId,
@@ -231,7 +242,7 @@ async function executeInputNode(
     }
 
     if (nodeType === 'uploadVideo') {
-      const videoUrl = inputs.value || '';
+      const videoUrl = nodeData?.value || '';
       if (!videoUrl) {
         return {
           nodeId,
@@ -272,7 +283,7 @@ async function executeInputNode(
 }
 
 /**
- * Execute processing node directly with triggerAndWait
+ * Execute processing node directly
  */
 async function executeProcessingNodeDirect(
   nodeId: string,
@@ -282,7 +293,9 @@ async function executeProcessingNodeDirect(
   const startTime = Date.now();
 
   try {
-    console.log(`[Workflow Task] Executing processing node ${nodeId} of type ${nodeType}`);
+    const sanitizeProc = (val: string) => String(val).replace(/[\n\r]/g, ' ');
+    console.log(`[Workflow Task] Executing processing node ${sanitizeProc(nodeId)} of type ${sanitizeProc(nodeType)}`);
+    console.log(`[Workflow Task] Node inputs:`, inputs);
 
     let taskHandle;
 
@@ -296,21 +309,47 @@ async function executeProcessingNodeDirect(
         break;
 
       case 'cropImage':
-        taskHandle = await cropImageTask.triggerAndWait({
+        const cropResult = await cropImageImpl({
           imageUrl: inputs.imageUrl || '',
           xPercent: inputs.xPercent,
           yPercent: inputs.yPercent,
           widthPercent: inputs.widthPercent,
           heightPercent: inputs.heightPercent,
         });
-        break;
+        if (cropResult.success) {
+          const duration = Date.now() - startTime;
+          return {
+            nodeId,
+            nodeType,
+            status: 'success',
+            output: cropResult.output,
+            duration,
+            startTime: new Date(Date.now() - duration),
+            endTime: new Date(),
+          };
+        } else {
+          throw new Error(cropResult.error || 'Crop failed');
+        }
 
       case 'extractFrame':
-        taskHandle = await extractFrameTask.triggerAndWait({
+        const extractResult = await extractFrameImpl({
           videoUrl: inputs.videoUrl || '',
           timestamp: inputs.timestamp,
         });
-        break;
+        if (extractResult.success) {
+          const duration = Date.now() - startTime;
+          return {
+            nodeId,
+            nodeType,
+            status: 'success',
+            output: extractResult.output,
+            duration,
+            startTime: new Date(Date.now() - duration),
+            endTime: new Date(),
+          };
+        } else {
+          throw new Error(extractResult.error || 'Extract failed');
+        }
 
       default:
         throw new Error(`Unknown processing node type: ${nodeType}`);
@@ -318,12 +357,13 @@ async function executeProcessingNodeDirect(
 
     const duration = Date.now() - startTime;
 
-    // Check task result
-    if (taskHandle.ok && taskHandle.output) {
+    // Check task result (only for LLM)
+    if (taskHandle && taskHandle.ok && taskHandle.output) {
       const taskOutput = taskHandle.output;
       
       if (taskOutput.success) {
-        console.log(`[Workflow Task] Node ${nodeId} succeeded`);
+        const sanitizeSuccess = (val: string) => String(val).replace(/[\n\r]/g, ' ');
+      console.log(`[Workflow Task] Node ${sanitizeSuccess(nodeId)} succeeded`);
         return {
           nodeId,
           nodeType,
@@ -334,7 +374,9 @@ async function executeProcessingNodeDirect(
           endTime: new Date(),
         };
       } else {
-        console.error(`[Workflow Task] Node ${nodeId} failed:`, taskOutput.error);
+        const sanitizeFail = (val: string) => String(val).replace(/[\n\r]/g, ' ');
+      const sanitizeErr = (val: string) => String(val).replace(/[\n\r]/g, ' ');
+      console.error(`[Workflow Task] Node ${sanitizeFail(nodeId)} failed: ${sanitizeErr(taskOutput.error || '')}`);
         return {
           nodeId,
           nodeType,
@@ -352,7 +394,9 @@ async function executeProcessingNodeDirect(
     const duration = Date.now() - startTime;
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     
-    console.error(`[Workflow Task] Node ${nodeId} error:`, errorMessage);
+    const sanitizeNodeErr = (val: string) => String(val).replace(/[\n\r]/g, ' ');
+    const sanitizeMsg = (val: string) => String(val).replace(/[\n\r]/g, ' ');
+    console.error(`[Workflow Task] Node ${sanitizeNodeErr(nodeId)} error: ${sanitizeMsg(errorMessage)}`);
     
     return {
       nodeId,

@@ -685,6 +685,15 @@ export const FlowCanvas = () => {
 
                    const selectedNodeIds = selectedNodes.map(n => n.id);
                    
+                   // Mark nodes as running
+                   setNodes((nds) =>
+                     nds.map((n) =>
+                       selectedNodeIds.includes(n.id)
+                         ? { ...n, data: { ...n.data, executionStatus: 'running' } }
+                         : n
+                     )
+                   );
+                   
                    toast.info(`Executing ${selectedNodeIds.length} selected node(s)...`);
                    
                    const token = await getToken();
@@ -696,7 +705,84 @@ export const FlowCanvas = () => {
                      throw new Error(response.error || 'Failed to execute selected nodes');
                    }
 
-                   toast.success('Selected nodes executed successfully!');
+                   const execResult = response.data as any;
+                   const runId = execResult.runId;
+
+                   // Poll for results
+                   toast.info('Waiting for results...');
+                   let attempts = 0;
+                   const maxAttempts = 30; // 30 seconds max
+                   
+                   const pollResults = async () => {
+                     attempts++;
+                     
+                     if (attempts > maxAttempts) {
+                       toast.error('Execution timeout - check history panel');
+                       return;
+                     }
+
+                     try {
+                       const historyResponse = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/workflows/${id}/history`, {
+                         headers: { Authorization: `Bearer ${token}` },
+                       });
+                       
+                       if (!historyResponse.ok) throw new Error('Failed to fetch history');
+                       
+                       const historyData = await historyResponse.json();
+                       const latestRun = historyData.data?.runs?.[0];
+                       
+                       if (latestRun && latestRun.id === runId) {
+                         if (latestRun.status === 'running') {
+                           // Still running, poll again
+                           setTimeout(pollResults, 1000);
+                           return;
+                         }
+                         
+                         // Execution completed
+                         if (latestRun.status === 'completed' || latestRun.status === 'failed' || latestRun.status === 'success') {
+                           // Update nodes with results
+                           const nodeResults = latestRun.nodeResults || [];
+                           
+                           console.log('[FlowCanvas] Updating nodes with results:', nodeResults);
+                           
+                           setNodes((nds) =>
+                             nds.map((n) => {
+                               const result = nodeResults.find((r: any) => r.nodeId === n.id);
+                               if (result) {
+                                 console.log(`[FlowCanvas] Updating node ${n.id} with output:`, result.fullOutput);
+                                 return {
+                                   ...n,
+                                   data: {
+                                     ...n.data,
+                                     executionStatus: result.status === 'success' ? 'success' : 'error',
+                                     output: result.fullOutput,
+                                     errorMessage: result.errorMessage,
+                                   },
+                                 };
+                               }
+                               return n;
+                             })
+                           );
+                           
+                           if (latestRun.status === 'completed') {
+                             toast.success('Selected nodes executed successfully!');
+                           } else {
+                             toast.error('Execution failed - check nodes for errors');
+                           }
+                         }
+                       } else {
+                         // Run not found yet, poll again
+                         setTimeout(pollResults, 1000);
+                       }
+                     } catch (err) {
+                       console.error('Polling error:', err);
+                       setTimeout(pollResults, 1000);
+                     }
+                   };
+                   
+                   // Start polling after 2 seconds
+                   setTimeout(pollResults, 2000);
+                   
                  } catch (err) {
                    const message = err instanceof Error ? err.message : 'Execution failed';
                    console.error('Execution failed:', err);

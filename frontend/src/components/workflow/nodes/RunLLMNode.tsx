@@ -47,19 +47,23 @@ export const RunLLMNode = React.memo(({ id, data, selected, executionStatus, wor
 
   // Update result from execution - handle both string and object
   useEffect(() => {
+    console.log(`[RunLLMNode ${id}] data.output:`, data?.output);
     if (data?.output) {
       // If output is object with 'output' property, extract it
       if (typeof data.output === 'object' && data.output.output) {
+        console.log(`[RunLLMNode ${id}] Setting result from object:`, data.output.output);
         setResult(data.output.output);
       } else if (typeof data.output === 'string') {
+        console.log(`[RunLLMNode ${id}] Setting result from string:`, data.output);
         setResult(data.output);
       } else {
         // Fallback: stringify object
+        console.log(`[RunLLMNode ${id}] Setting result from JSON:`, data.output);
         setResult(JSON.stringify(data.output));
       }
     }
     if (data?.errorMessage) setErrorMessage(data.errorMessage);
-  }, [data?.output, data?.errorMessage]);
+  }, [data?.output, data?.errorMessage, id]);
 
   const handleExecute = async () => {
     if (!userMessage.trim()) {
@@ -140,9 +144,9 @@ export const RunLLMNode = React.memo(({ id, data, selected, executionStatus, wor
         )}
 
         {result && !errorMessage && (
-          <div className="mt-2 p-2 bg-emerald-900/20 border border-emerald-500/30 rounded text-[9px] text-emerald-100 max-h-24 overflow-y-auto">
+          <div className="mt-2 p-2 bg-emerald-900/20 border border-emerald-500/30 rounded text-[9px] text-emerald-100 max-h-24 overflow-y-auto break-words">
             <p className="font-bold text-emerald-400 mb-1">OUTPUT:</p>
-            {result}
+            <div className="whitespace-pre-wrap break-words">{result}</div>
           </div>
         )}
       </div>

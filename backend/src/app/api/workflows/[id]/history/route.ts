@@ -94,7 +94,8 @@ async function withDatabaseRetry<T>(
 export const GET = withAuthAndErrorHandling(async (userId, request, context: any) => {
   const workflowId = context?.params?.id || (request.nextUrl.pathname.split('/').pop() as string);
 
-  console.log(`[History] Loading history for workflow: ${workflowId}`);
+  const sanitizeId = (val: string) => String(val).replace(/[\n\r]/g, ' ');
+  console.log(`[History] Loading history for workflow: ${sanitizeId(workflowId)}`);
 
   try {
     // Get user by clerkId with retry
@@ -108,11 +109,13 @@ export const GET = withAuthAndErrorHandling(async (userId, request, context: any
     );
 
     if (!user) {
-      console.warn(`[History] User not found for clerkId: ${userId}`);
+      const sanitizeUserId = (val: string) => String(val).replace(/[\n\r]/g, ' ');
+      console.warn(`[History] User not found for clerkId: ${sanitizeUserId(userId)}`);
       throw new UnauthorizedError('User not found');
     }
 
-    console.log(`[History] User found: ${user.id}`);
+    const sanitizeUserId2 = (val: string) => String(val).replace(/[\n\r]/g, ' ');
+    console.log(`[History] User found: ${sanitizeUserId2(user.id)}`);
 
     // Verify workflow ownership with retry
     const workflow = await withDatabaseRetry(
@@ -125,18 +128,22 @@ export const GET = withAuthAndErrorHandling(async (userId, request, context: any
     );
 
     if (!workflow) {
-      console.warn(`[History] Workflow not found: ${workflowId}`);
+      const sanitizeWfId = (val: string) => String(val).replace(/[\n\r]/g, ' ');
+      console.warn(`[History] Workflow not found: ${sanitizeWfId(workflowId)}`);
       throw new NotFoundError('Workflow not found');
     }
 
     if (workflow.userId !== user.id) {
+      const sanitizeWfUserId = (val: string) => String(val).replace(/[\n\r]/g, ' ');
+      const sanitizeUId = (val: string) => String(val).replace(/[\n\r]/g, ' ');
       console.warn(
-        `[History] Unauthorized: workflow.userId=${workflow.userId}, user.id=${user.id}`
+        `[History] Unauthorized: workflow.userId=${sanitizeWfUserId(workflow.userId)}, user.id=${sanitizeUId(user.id)}`
       );
       throw new UnauthorizedError('You can only view history for your own workflows');
     }
 
-    console.log(`[History] Workflow verified: ${workflowId}`);
+    const sanitizeWfId2 = (val: string) => String(val).replace(/[\n\r]/g, ' ');
+    console.log(`[History] Workflow verified: ${sanitizeWfId2(workflowId)}`);
 
     // Get pagination params
     const { searchParams } = new URL(request.url);
@@ -144,7 +151,10 @@ export const GET = withAuthAndErrorHandling(async (userId, request, context: any
     const limit = parseInt(searchParams.get('limit') || '10');
     const skip = (page - 1) * limit;
 
-    console.log(`[History] Fetching page ${page}, limit ${limit}, skip ${skip}`);
+    const sanitizePage = (val: number) => String(val).replace(/[\n\r]/g, ' ');
+    const sanitizeLimit = (val: number) => String(val).replace(/[\n\r]/g, ' ');
+    const sanitizeSkip = (val: number) => String(val).replace(/[\n\r]/g, ' ');
+    console.log(`[History] Fetching page ${sanitizePage(page)}, limit ${sanitizeLimit(limit)}, skip ${sanitizeSkip(skip)}`);
 
     // Get runs with retry - separate queries to handle partial failures
     let runs = [];
@@ -181,9 +191,12 @@ export const GET = withAuthAndErrorHandling(async (userId, request, context: any
         'FetchHistory'
       );
 
-      console.log(`[History] Found ${runs.length} runs, total: ${total}`);
+      const sanitizeRunsLen = (val: number) => String(val).replace(/[\n\r]/g, ' ');
+      const sanitizeTotal = (val: number) => String(val).replace(/[\n\r]/g, ' ');
+      console.log(`[History] Found ${sanitizeRunsLen(runs.length)} runs, total: ${sanitizeTotal(total)}`);
     } catch (error: any) {
-      console.error('[History] Failed to fetch runs:', error.message);
+      const sanitizeErrMsg = (val: string) => String(val).replace(/[\n\r]/g, ' ');
+      console.error(`[History] Failed to fetch runs: ${sanitizeErrMsg(error.message)}`);
       // Try to return at least partial data
       if (Array.isArray(runs) && runs.length > 0) {
         console.log('[History] Returning partial results');
@@ -226,7 +239,9 @@ export const GET = withAuthAndErrorHandling(async (userId, request, context: any
       },
     });
 
-    console.log(`[History] Returning ${runs.length} runs with ${total} total`);
+    const sanitizeRunsLen2 = (val: number) => String(val).replace(/[\n\r]/g, ' ');
+    const sanitizeTotal2 = (val: number) => String(val).replace(/[\n\r]/g, ' ');
+    console.log(`[History] Returning ${sanitizeRunsLen2(runs.length)} runs with ${sanitizeTotal2(total)} total`);
     return response;
   } catch (error: any) {
     console.error('[History] Error:', error);

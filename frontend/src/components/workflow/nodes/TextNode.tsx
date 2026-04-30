@@ -14,6 +14,12 @@ export const TextNode = React.memo(({ id, data, selected, executionStatus, workf
 
   const handleChange = (newValue: string) => {
     setValue(newValue);
+    // Save to node data
+    setNodes((nds) =>
+      nds.map((n) =>
+        n.id === id ? { ...n, data: { ...n.data, value: newValue } } : n
+      )
+    );
   };
 
   return (

@@ -39,7 +39,7 @@ export function useSingleNodeExecution() {
         'single',
         token,
         [nodeId],
-        inputs
+        undefined
       );
 
       if (!response.success) {

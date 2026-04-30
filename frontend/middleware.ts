@@ -5,7 +5,7 @@ const isProtectedRoute = createRouteMatcher(["/canvas(.*)"]);
 
 export default clerkMiddleware((auth, req) => {
   if (isProtectedRoute(req)) {
-    auth().protect();
+    auth.protect();
   }
   return NextResponse.next();
 });

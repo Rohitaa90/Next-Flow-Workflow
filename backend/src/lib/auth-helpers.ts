@@ -40,6 +40,10 @@ export function withAuthAndErrorHandling(
 
       // Get Authorization header
       const authHeader = request.headers.get('authorization');
+      console.log('[Auth] Authorization header present:', !!authHeader);
+      if (authHeader) {
+        console.log('[Auth] Auth header preview:', authHeader.substring(0, 50) + '...');
+      }
       
       // Check for test token (used in automated tests)
       if (authHeader?.startsWith('Bearer test-token-')) {
@@ -50,7 +54,9 @@ export function withAuthAndErrorHandling(
       } else if (authHeader?.startsWith('Bearer ')) {
         // Production: Validate with Clerk
         try {
+          console.log('[Auth] Attempting Clerk validation...');
           const { userId: clerkUserId } = await getAuth(request);
+          console.log('[Auth] Clerk validation result - userId:', clerkUserId);
           userId = clerkUserId;
           if (!userId) {
             console.warn('[Auth] Clerk returned no userId');
@@ -58,9 +64,12 @@ export function withAuthAndErrorHandling(
         } catch (clerkError) {
           console.error('[Auth] Clerk validation failed:', clerkError instanceof Error ? clerkError.message : clerkError);
         }
+      } else {
+        console.warn('[Auth] No Bearer token found in Authorization header');
       }
 
       if (!userId) {
+        console.error('[Auth] Authentication failed - no userId');
         const response = NextResponse.json(createErrorResponse(new WorkflowError('UNAUTHORIZED', 'Unauthorized', 401)), {
           status: 401,
         });

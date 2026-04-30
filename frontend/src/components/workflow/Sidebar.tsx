@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { 
   Search, 
   Menu, 
@@ -11,10 +11,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Plus,
-  Sparkles
+  Sparkles,
+  MoreVertical,
+  LogOut
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
+import { useClerk } from "@clerk/nextjs";
+import { useRouter } from "next/navigation";
 
 const NODE_TYPES = [
   { type: 'textInput', label: 'Text Node', icon: <Type size={16} />, color: 'from-blue-500 to-cyan-500' },
@@ -28,10 +32,35 @@ const NODE_TYPES = [
 export const Sidebar = () => {
   const [collapsed, setCollapsed] = useState(false);
   const [search, setSearch] = useState("");
+  const [showMenu, setShowMenu] = useState(false);
+  const { signOut } = useClerk();
+  const router = useRouter();
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setShowMenu(false);
+      }
+    };
+
+    if (showMenu) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showMenu]);
 
   const onDragStart = (event: React.DragEvent, nodeType: string) => {
     event.dataTransfer.setData('application/reactflow', nodeType);
     event.dataTransfer.effectAllowed = 'move';
+  };
+
+  const handleLogout = async () => {
+    await signOut();
+    router.push('/');
   };
 
   const filteredNodes = NODE_TYPES.filter(n => n.label.toLowerCase().includes(search.toLowerCase()));
@@ -71,7 +100,7 @@ export const Sidebar = () => {
           style={{ overflow: "hidden" }}
         >
           <span className="font-black text-lg tracking-tight bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
-            Galaxy.ai
+            NextFlow
           </span>
         </motion.div>
       </motion.div>
@@ -115,7 +144,11 @@ export const Sidebar = () => {
             <motion.div
               key={node.type}
               draggable
-              onDragStart={(e) => onDragStart(e, node.type)}
+              onDragStart={(e) => {
+                if (e instanceof DragEvent || (e as any).dataTransfer) {
+                  onDragStart(e as unknown as React.DragEvent, node.type);
+                }
+              }}
               onClick={() => {
                 const event = new CustomEvent('add-node', { detail: { type: node.type } });
                 window.dispatchEvent(event);
@@ -188,7 +221,7 @@ export const Sidebar = () => {
       
       {/* Footer with Profile */}
       <motion.div 
-        className="p-4 border-t border-[#2E2E2E] bg-gradient-to-t from-[#0F0F0F] to-transparent"
+        className="p-4 border-t border-[#2E2E2E] bg-gradient-to-t from-[#0F0F0F] to-transparent relative"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.5 }}
@@ -201,15 +234,50 @@ export const Sidebar = () => {
             RR
           </motion.div>
           {!collapsed && (
-            <motion.div 
-              className="flex flex-col min-w-0"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.6 }}
-            >
-              <span className="text-xs font-bold text-white truncate">You</span>
-              <span className="text-[10px] text-[#737373]">Ready to build</span>
-            </motion.div>
+            <>
+              <motion.div 
+                className="flex flex-col min-w-0 flex-1"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.6 }}
+              >
+                <span className="text-xs font-bold text-white truncate">You</span>
+                <span className="text-[10px] text-[#737373]">Ready to build</span>
+              </motion.div>
+              
+              {/* 3 Dots Menu */}
+              <div className="relative" ref={menuRef}>
+                <motion.button
+                  onClick={() => setShowMenu(!showMenu)}
+                  className="p-1.5 rounded-lg hover:bg-white/5 text-[#737373] hover:text-white transition-colors cursor-pointer"
+                  whileHover={{ scale: 1.1 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  <MoreVertical size={16} />
+                </motion.button>
+
+                {/* Dropdown Menu */}
+                <AnimatePresence>
+                  {showMenu && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute bottom-full right-0 mb-2 w-40 bg-[#1B1B1B] border border-[#2E2E2E] rounded-lg shadow-xl overflow-hidden z-50"
+                    >
+                      <button
+                        onClick={handleLogout}
+                        className="w-full flex items-center gap-2 px-3 py-2.5 text-xs text-[#F6F6F6] hover:bg-red-500/10 hover:text-red-400 transition-colors cursor-pointer"
+                      >
+                        <LogOut size={14} />
+                        <span>Logout</span>
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            </>
           )}
         </div>
       </motion.div>

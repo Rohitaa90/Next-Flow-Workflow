@@ -197,7 +197,7 @@ export class WorkflowExecutionEngine {
   /**
    * Resolve inputs for a node from connected upstream nodes
    */
-  private resolveNodeInputs(
+  public resolveNodeInputs(
     node: Node,
     allNodes: Node[],
     edges: Edge[],
@@ -330,6 +330,23 @@ export class WorkflowExecutionEngine {
       output: videoUrl,
       duration: 0,
     };
+  }
+
+  /**
+   * Convert nodeOutputs Map to previousResults Map format
+   */
+  private convertOutputsToResults(nodeOutputs: Map<string, any>): Map<string, NodeExecutionResult> {
+    const results = new Map<string, NodeExecutionResult>();
+    for (const [nodeId, output] of nodeOutputs) {
+      results.set(nodeId, {
+        nodeId,
+        nodeType: 'unknown',
+        status: 'success',
+        output,
+        duration: 0,
+      });
+    }
+    return results;
   }
 
   /**

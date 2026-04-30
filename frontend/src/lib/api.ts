@@ -51,6 +51,7 @@ export async function apiRequest<T>(
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
+      console.error('[API Error]', response.status, errorData);
       return {
         success: false,
         error: errorData.error || `HTTP ${response.status}`,
@@ -65,6 +66,7 @@ export async function apiRequest<T>(
       statusCode: response.status,
     };
   } catch (error) {
+    console.error('[API Exception]', error);
     // Network error - backend is down or unreachable
     if (error instanceof TypeError && error.message === 'Failed to fetch') {
       return {
@@ -78,6 +80,71 @@ export async function apiRequest<T>(
       error: error instanceof Error ? error.message : 'Unknown error occurred',
     };
   }
+}
+
+/**
+ * Poll for workflow execution results
+ */
+async function pollWorkflowResults(
+  workflowId: string,
+  runId: string,
+  token: string,
+  onProgress?: (data: any) => void,
+  maxAttempts: number = 200,
+  intervalMs: number = 300
+): Promise<ApiResponse<any>> {
+  let attempts = 0;
+
+  console.log('[Poll] Starting with token:', token.substring(0, 50) + '...');
+
+  while (attempts < maxAttempts) {
+    try {
+      console.log(`[Poll] Attempt ${attempts + 1}/${maxAttempts}`);
+      
+      const result = await apiRequest(
+        `/api/workflows/${workflowId}/execute?runId=${runId}`,
+        { method: 'GET' },
+        token
+      );
+
+      console.log('[Poll] Response:', result);
+
+      if (!result.success) {
+        console.error('[Poll] Request failed:', result.error);
+        // Don't return on error, keep polling
+        await new Promise(resolve => setTimeout(resolve, intervalMs));
+        attempts++;
+        continue;
+      }
+
+      const data = result.data as any;
+      console.log('[Poll] Status:', data.status);
+
+      // Call progress callback with current data
+      if (onProgress) {
+        onProgress(data);
+      }
+
+      // Check if execution is complete
+      if (data.status === 'completed' || data.status === 'failed') {
+        console.log('[Poll] Execution complete with status:', data.status);
+        return result;
+      }
+
+      // Wait before next poll
+      await new Promise(resolve => setTimeout(resolve, intervalMs));
+      attempts++;
+    } catch (error) {
+      console.error('[Poll] Exception:', error);
+      await new Promise(resolve => setTimeout(resolve, intervalMs));
+      attempts++;
+    }
+  }
+
+  return {
+    success: false,
+    error: 'Workflow execution timeout',
+  };
 }
 
 /**
@@ -97,11 +164,47 @@ export const workflowsApi = {
   delete: (id: string, token?: string) =>
     apiRequest(`/api/workflows/${id}`, { method: 'DELETE' }, token),
   
-  execute: (id: string, scope?: string, token?: string, nodeIds?: string[]) =>
-    apiRequest(`/api/workflows/${id}/execute`, {
+  execute: async (
+    id: string,
+    scope?: string,
+    token?: string,
+    nodeIds?: string[],
+    onProgress?: (data: any) => void
+  ) => {
+    console.log('[Execute] Starting with token:', token ? token.substring(0, 50) + '...' : 'NO TOKEN');
+    
+    // Start execution
+    const startResult = await apiRequest(`/api/workflows/${id}/execute`, {
       method: 'POST',
       body: { scope, nodeIds },
-    }, token),
+    }, token);
+
+    console.log('[Execute] Start result:', startResult);
+
+    if (!startResult.success) {
+      return startResult;
+    }
+
+    const data = startResult.data as any;
+    const runId = data.runId;
+
+    console.log('[Execute] Started with runId:', runId, 'status:', data.status);
+
+    // If it's a direct execution (single node), results are immediate
+    if (data.status === 'success' || data.status === 'failed') {
+      console.log('[Execute] Direct execution complete');
+      return startResult;
+    }
+
+    // For async execution (partial/full), poll for results
+    if (token && runId) {
+      console.log('[Execute] Polling for results with token...');
+      return pollWorkflowResults(id, runId, token, onProgress);
+    }
+
+    console.log('[Execute] No token or runId, returning start result');
+    return startResult;
+  },
   
   history: (id: string, page: number = 1, limit: number = 10, token?: string) =>
     apiRequest(`/api/workflows/${id}/history?page=${page}&limit=${limit}`, {}, token),

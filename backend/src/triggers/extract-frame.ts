@@ -8,10 +8,6 @@ import {
   generateOutputFilePath,
   cleanupTempFile,
 } from '@/lib/ffmpeg-utils';
-import {
-  uploadExtractedFrame,
-  verifyTransloaditConnection,
-} from '@/lib/transloadit-utils';
 import fs from 'fs';
 
 interface ExtractFrameTaskInput {
@@ -26,25 +22,16 @@ interface ExtractFrameTaskInput {
 export async function extractFrameImpl(input: ExtractFrameTaskInput) {
   let inputPath: string | null = null;
   let outputPath: string | null = null;
-  // Transloadit fallback check
-  const useTransloadit = !!(process.env.TRANSLOADIT_KEY);
-  if (!process.env.TRANSLOADIT_KEY) {
-    console.log('[Extract Frame] Using local fallback storage at /public/media');
-  }
 
   try {
     const { videoUrl, timestamp = '0' } = input;
 
     console.log(`[Extract Frame] Starting frame extraction: ${videoUrl}`);
     console.log(`[Extract Frame] Timestamp: ${timestamp}`);
-    console.log(`[Extract Frame] Storage: ${useTransloadit ? 'Transloadit' : 'Local'}`);
 
     // Ensure directories exist
     await ensureTempDir();
-    if (!useTransloadit) {
-      // Use /public/media for local file storage
-      await ensureOutputDir('/public/media');
-    }
+    await ensureOutputDir('public/media');
 
     // Download video to temp location
     inputPath = generateTempFilePath('.mp4');
@@ -59,32 +46,23 @@ export async function extractFrameImpl(input: ExtractFrameTaskInput) {
     // Get file stats
     const fileStats = fs.statSync(outputPath);
 
-    // Upload to cloud or keep local
-    let finalUrl: string;
-    if (useTransloadit) {
-      console.log(`[Extract Frame] Uploading to Transloadit...`);
-      finalUrl = await uploadExtractedFrame(outputPath, 'frame');
-    } else {
-      // Save to public/media for local serving
-      const { filePath: finalPath, url } = generateOutputFilePath('.jpg', 'frame');
-      console.log(`[Extract Frame] Moving to ${finalPath}`);
-      fs.copyFileSync(outputPath, finalPath);
-      finalUrl = url;
-    }
+    // Save to local storage
+    const { filePath: finalPath, url } = generateOutputFilePath('.jpg', 'frame');
+    console.log(`[Extract Frame] Saving to local storage: ${finalPath}`);
+    fs.copyFileSync(outputPath, finalPath);
 
     // Cleanup temp files
     await cleanupTempFile(inputPath);
     await cleanupTempFile(outputPath);
 
-    console.log(`[Extract Frame] Frame extraction completed successfully: ${finalUrl}`);
+    console.log(`[Extract Frame] Frame extraction completed successfully: ${url}`);
 
     return {
       success: true,
-      output: finalUrl,
+      output: url,
       message: `Successfully extracted frame at timestamp: ${timestamp}`,
       timestamp,
       size: fileStats.size,
-      storage: useTransloadit ? 'cloud' : 'local',
     };
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Frame extraction failed';

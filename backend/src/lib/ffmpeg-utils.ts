@@ -1,15 +1,43 @@
 import ffmpeg from 'fluent-ffmpeg';
-import ffmpegStatic from 'ffmpeg-static';
 import fs from 'fs';
 import path from 'path';
 import https from 'https';
 import http from 'http';
 import { promisify } from 'util';
 
-// Set FFmpeg path
-if (ffmpegStatic) {
-  ffmpeg.setFfmpegPath(ffmpegStatic);
+// Set FFmpeg path at runtime (not at build time)
+function initFFmpegPath() {
+  try {
+    // Try to find ffmpeg.exe in node_modules
+    const nodeModulesPath = path.join(process.cwd(), 'node_modules', 'ffmpeg-static', 'ffmpeg.exe');
+    if (fs.existsSync(nodeModulesPath)) {
+      const normalizedPath = path.normalize(nodeModulesPath);
+      console.log(`[FFmpeg] Found at: ${normalizedPath}`);
+      ffmpeg.setFfmpegPath(normalizedPath);
+      return;
+    }
+  } catch (e) {
+    console.warn('[FFmpeg] Error checking node_modules path:', e);
+  }
+  
+  // Fallback: try require.resolve at runtime
+  try {
+    const ffmpegStaticPath = require.resolve('ffmpeg-static');
+    const ffmpegExePath = ffmpegStaticPath.replace(/index\.js$/, 'ffmpeg.exe');
+    if (fs.existsSync(ffmpegExePath)) {
+      const normalizedPath = path.normalize(ffmpegExePath);
+      console.log(`[FFmpeg] Found via require.resolve: ${normalizedPath}`);
+      ffmpeg.setFfmpegPath(normalizedPath);
+      return;
+    }
+  } catch (e) {
+    console.warn('[FFmpeg] Error with require.resolve:', e);
+  }
+  
+  console.warn('[FFmpeg] Using system ffmpeg');
 }
+
+initFFmpegPath();
 
 const mkdir = promisify(fs.mkdir);
 const unlink = promisify(fs.unlink);
@@ -19,6 +47,17 @@ const stat = promisify(fs.stat);
  * Download file from URL and save to disk
  */
 export async function downloadFile(url: string, outputPath: string): Promise<void> {
+  // Handle data: URLs (base64 encoded images)
+  if (url.startsWith('data:')) {
+    const matches = url.match(/^data:([^;]+);base64,(.+)$/);
+    if (!matches) {
+      throw new Error('Invalid data URL format');
+    }
+    const buffer = Buffer.from(matches[2], 'base64');
+    fs.writeFileSync(outputPath, buffer);
+    return;
+  }
+
   return new Promise((resolve, reject) => {
     const protocol = url.startsWith('https') ? https : http;
 
@@ -56,6 +95,9 @@ export async function cropImage(
   heightPercent: number = 100
 ): Promise<void> {
   return new Promise((resolve, reject) => {
+    // Build crop filter with percentage-based expressions using iw/ih
+    const cropFilter = `crop=w=iw*${widthPercent/100}:h=ih*${heightPercent/100}:x=iw*${xPercent/100}:y=ih*${yPercent/100}`;
+    
     ffmpeg(inputPath)
       .on('start', function (commandLine) {
         console.log(`[FFmpeg] Crop command: ${commandLine}`);
@@ -69,17 +111,7 @@ export async function cropImage(
         resolve();
       })
       .output(outputPath)
-      .videoFilter([
-        {
-          filter: 'crop',
-          options: {
-            x: `(w*${xPercent/100})`,
-            y: `(h*${yPercent/100})`,
-            w: `(w*${widthPercent/100})`,
-            h: `(h*${heightPercent/100})`,
-          },
-        },
-      ])
+      .videoFilter(cropFilter)
       .run();
   });
 }
@@ -147,26 +179,28 @@ function extractFrameWithTimestamp(
 }
 
 /**
- * Ensure output directory exists
+ * Ensure output directory exists (in frontend public folder)
  */
 export async function ensureOutputDir(dirPath: string = 'public/media'): Promise<string> {
-  const fullPath = path.join(process.cwd(), dirPath);
+  // Save to frontend public folder instead of backend
+  const frontendPath = path.join(process.cwd(), '..', 'frontend', dirPath);
   try {
-    await stat(fullPath);
+    await stat(frontendPath);
   } catch {
-    await mkdir(fullPath, { recursive: true });
+    await mkdir(frontendPath, { recursive: true });
   }
-  return fullPath;
+  return frontendPath;
 }
 
 /**
- * Generate unique file path for output files
+ * Generate unique file path for output files (saves to frontend public folder)
  */
 export function generateOutputFilePath(extension: string, prefix: string = 'media'): { filePath: string; url: string } {
   const timestamp = Date.now();
   const random = Math.random().toString(36).substring(7);
   const filename = `${prefix}-${timestamp}-${random}${extension}`;
-  const filePath = path.join(process.cwd(), 'public', 'media', filename);
+  // Save to frontend public folder
+  const filePath = path.join(process.cwd(), '..', 'frontend', 'public', 'media', filename);
   const url = `/media/${filename}`;
   return { filePath, url };
 }
