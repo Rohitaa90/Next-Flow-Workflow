@@ -6,10 +6,16 @@ import { createErrorResponse, createSuccessResponse, WorkflowError } from '@/lib
  * Add CORS headers to response
  */
 function addCORSHeaders(response: NextResponse) {
+  // Get allowed origins from environment variable
+  const allowedOrigins = process.env.ALLOWED_ORIGINS 
+    ? process.env.ALLOWED_ORIGINS.split(',')
+    : ['http://localhost:3000'];
+  
   const CORS_HEADERS = {
-    'Access-Control-Allow-Origin': 'http://localhost:3000',
+    'Access-Control-Allow-Origin': allowedOrigins.join(','),
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Credentials': 'true',
   };
   Object.entries(CORS_HEADERS).forEach(([key, value]) => {
     response.headers.set(key, value);
