@@ -133,8 +133,8 @@ export const POST = withAuthAndErrorHandling(async (userId, request, context: an
   });
 
   try {
-    const nodes = Array.isArray(workflow.nodes) ? workflow.nodes : [];
-    const edges = Array.isArray(workflow.edges) ? workflow.edges : [];
+    const nodes = (Array.isArray(workflow.nodes) ? workflow.nodes : []) as any[];
+    const edges = (Array.isArray(workflow.edges) ? workflow.edges : []) as any[];
 
     const sanitizeNodes = (nodes: any[]) => nodes.map((n: any) => `${String(n.type).replace(/[\n\r]/g, ' ')}(${String(n.id).replace(/[\n\r]/g, ' ')})`).join(', ');
     const sanitizeEdges = (edges: any[]) => edges.map((e: any) => `${String(e.source).replace(/[\n\r]/g, ' ')}->${String(e.target).replace(/[\n\r]/g, ' ')}`).join(', ');
