@@ -88,18 +88,22 @@ export async function apiRequest<T>(
 async function pollWorkflowResults(
   workflowId: string,
   runId: string,
-  token: string,
+  getToken: () => Promise<string | null>,
   onProgress?: (data: any) => void,
   maxAttempts: number = 200,
   intervalMs: number = 300
 ): Promise<ApiResponse<any>> {
   let attempts = 0;
 
-  console.log('[Poll] Starting with token:', token.substring(0, 50) + '...');
-
   while (attempts < maxAttempts) {
     try {
       console.log(`[Poll] Attempt ${attempts + 1}/${maxAttempts}`);
+      
+      // Get fresh token for each poll request
+      const token = await getToken();
+      if (!token) {
+        return { success: false, error: 'Authentication expired' };
+      }
       
       const result = await apiRequest(
         `/api/workflows/${workflowId}/execute?runId=${runId}`,
@@ -167,10 +171,12 @@ export const workflowsApi = {
   execute: async (
     id: string,
     scope?: string,
-    token?: string,
+    getTokenFn?: () => Promise<string | null>,
     nodeIds?: string[],
     onProgress?: (data: any) => void
   ) => {
+    // Get initial token
+    const token = getTokenFn ? await getTokenFn() : undefined;
     console.log('[Execute] Starting with token:', token ? token.substring(0, 50) + '...' : 'NO TOKEN');
     
     // Start execution
@@ -197,12 +203,12 @@ export const workflowsApi = {
     }
 
     // For async execution (partial/full), poll for results
-    if (token && runId) {
-      console.log('[Execute] Polling for results with token...');
-      return pollWorkflowResults(id, runId, token, onProgress);
+    if (getTokenFn && runId) {
+      console.log('[Execute] Polling for results with fresh token function...');
+      return pollWorkflowResults(id, runId, getTokenFn, onProgress);
     }
 
-    console.log('[Execute] No token or runId, returning start result');
+    console.log('[Execute] No token function or runId, returning start result');
     return startResult;
   },
   

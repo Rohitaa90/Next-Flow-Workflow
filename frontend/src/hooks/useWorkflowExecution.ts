@@ -84,8 +84,8 @@ export function useWorkflowExecution() {
         }
       };
 
-      // Call execute endpoint (with polling built-in)
-      const response = await workflowsApi.execute(workflowId, scope, token, allNodeIds, handleProgress);
+      // Call execute endpoint (with polling built-in) - pass getToken function
+      const response = await workflowsApi.execute(workflowId, scope, getToken, allNodeIds, handleProgress);
 
       if (!response.success) {
         throw new Error(response.error || 'Failed to execute workflow');
