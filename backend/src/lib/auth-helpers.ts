@@ -6,13 +6,13 @@ import { createErrorResponse, createSuccessResponse, WorkflowError } from '@/lib
  * Add CORS headers to response
  */
 function addCORSHeaders(response: NextResponse) {
-  // Get allowed origins from environment variable
+  // Get allowed origins from environment variable or use wildcard
   const allowedOrigins = process.env.ALLOWED_ORIGINS 
-    ? process.env.ALLOWED_ORIGINS.split(',')
-    : ['http://localhost:3000'];
+    ? process.env.ALLOWED_ORIGINS 
+    : '*'; // Allow all in production if not configured
   
   const CORS_HEADERS = {
-    'Access-Control-Allow-Origin': allowedOrigins.join(','),
+    'Access-Control-Allow-Origin': allowedOrigins,
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Allow-Credentials': 'true',
@@ -34,10 +34,15 @@ export function withAuthAndErrorHandling(
   return async (request: NextRequest, context?: any) => {
     // Handle OPTIONS preflight requests (needed for CORS)
     if (request.method === 'OPTIONS') {
+      const allowedOrigins = process.env.ALLOWED_ORIGINS 
+        ? process.env.ALLOWED_ORIGINS 
+        : '*'; // Allow all if not configured
+      
       const response = new NextResponse(null, { status: 200 });
-      response.headers.set('Access-Control-Allow-Origin', 'http://localhost:3000');
+      response.headers.set('Access-Control-Allow-Origin', allowedOrigins);
       response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
       response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      response.headers.set('Access-Control-Allow-Credentials', 'true');
       return response;
     }
 
