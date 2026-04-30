@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyTransloaditConnection } from '@/lib/transloadit-utils';
-import { withAuthAndErrorHandling, successResponse, errorResponse } from '@/lib/auth-helpers';
+import { withAuthAndErrorHandling, successResponse, errorResponse, getAllowedOrigins } from '@/lib/auth-helpers';
 
 /**
  * GET /api/health/transloadit
@@ -48,7 +48,7 @@ export async function OPTIONS() {
   return new NextResponse(null, {
     status: 204,
     headers: {
-      'Access-Control-Allow-Origin': 'http://localhost:3000',
+      'Access-Control-Allow-Origin': getAllowedOrigins(),
       'Access-Control-Allow-Methods': 'GET, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     },

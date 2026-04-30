@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { withAuthAndErrorHandling, successResponse } from '@/lib/auth-helpers';
+import { withAuthAndErrorHandling, successResponse, getAllowedOrigins } from '@/lib/auth-helpers';
 
 /**
  * POST /api/upload
@@ -50,7 +50,7 @@ export async function OPTIONS() {
   return new Response(null, {
     status: 200,
     headers: {
-      'Access-Control-Allow-Origin': 'http://localhost:3000',
+      'Access-Control-Allow-Origin': getAllowedOrigins(),
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     },

@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { ExecuteWorkflowSchema } from '@/lib/schema';
 import { WorkflowExecutionEngine } from '@/lib/workflow-engine';
-import { successResponse, errorResponse, withAuthAndErrorHandling, parseRequestBody } from '@/lib/auth-helpers';
+import { successResponse, errorResponse, withAuthAndErrorHandling, parseRequestBody, getAllowedOrigins } from '@/lib/auth-helpers';
 import { NotFoundError, UnauthorizedError, ExecutionError } from '@/lib/errors';
 import { executeWorkflow } from '@/triggers/workflow-execution';
 
@@ -273,7 +273,7 @@ export async function OPTIONS() {
   return new Response(null, {
     status: 200,
     headers: {
-      'Access-Control-Allow-Origin': 'http://localhost:3000',
+      'Access-Control-Allow-Origin': getAllowedOrigins(),
       'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     },

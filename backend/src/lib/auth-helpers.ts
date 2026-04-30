@@ -136,6 +136,30 @@ export function successResponse<T>(data: T, statusCode: number = 200): NextRespo
 }
 
 /**
+ * Helper to create OPTIONS response with proper CORS
+ */
+export function createOptionsResponse(): NextResponse {
+  const allowedOrigins = process.env.ALLOWED_ORIGINS || '*';
+  
+  return new NextResponse(null, {
+    status: 200,
+    headers: {
+      'Access-Control-Allow-Origin': allowedOrigins,
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Access-Control-Allow-Credentials': 'true',
+    },
+  });
+}
+
+/**
+ * Get allowed origins from environment variable
+ */
+export function getAllowedOrigins(): string {
+  return process.env.ALLOWED_ORIGINS || '*';
+}
+
+/**
  * Error response helper
  */
 export function errorResponse(error: unknown): NextResponse {

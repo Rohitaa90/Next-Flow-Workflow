@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { successResponse, withAuthAndErrorHandling } from '@/lib/auth-helpers';
+import { successResponse, withAuthAndErrorHandling, getAllowedOrigins } from '@/lib/auth-helpers';
 import { NotFoundError } from '@/lib/errors';
 
 // Default presets
@@ -115,7 +115,7 @@ export async function OPTIONS() {
   return new NextResponse(null, {
     status: 200,
     headers: {
-      'Access-Control-Allow-Origin': 'http://localhost:3000',
+      'Access-Control-Allow-Origin': getAllowedOrigins(),
       'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     },
