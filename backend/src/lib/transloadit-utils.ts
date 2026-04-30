@@ -54,11 +54,13 @@ export async function uploadToTransloadit(
 
     console.log('[Transloadit] Assembly created:', assembly.assembly_id);
 
+    // Ensure assembly ID exists
+    if (!assembly.assembly_id) {
+      throw new Error('Assembly ID not returned from Transloadit');
+    }
+
     // Wait for assembly to complete
-    const result = await transloadit.replayAssembly({
-      assembly_id: assembly.assembly_id,
-      notify_url: '',
-    });
+    const result = await transloadit.replayAssembly(assembly.assembly_id);
 
     // Extract public URL from result
     const fileUrl = extractPublicUrl(result, fileName);

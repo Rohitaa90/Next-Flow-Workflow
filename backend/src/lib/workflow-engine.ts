@@ -338,9 +338,16 @@ export class WorkflowExecutionEngine {
   private convertOutputsToResults(nodeOutputs: Map<string, any>): Map<string, NodeExecutionResult> {
     const results = new Map<string, NodeExecutionResult>();
     for (const [nodeId, output] of nodeOutputs) {
+      // Find the node to get its type
+      const node = this.nodes.find((n) => n.id === nodeId);
+      if (!node) {
+        console.warn(`[Workflow Engine] Node ${nodeId} not found in nodes array`);
+        continue;
+      }
+
       results.set(nodeId, {
         nodeId,
-        nodeType: 'unknown',
+        nodeType: node.type,
         status: 'success',
         output,
         duration: 0,

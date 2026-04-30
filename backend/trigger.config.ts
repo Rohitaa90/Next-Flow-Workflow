@@ -9,8 +9,8 @@ export default defineConfig({
     enabledInDev: true,
     default: {
       maxAttempts: 3,
-      minDelayInMs: 1000,
-      maxDelayInMs: 10000,
+      minTimeoutInMs: 1000,
+      maxTimeoutInMs: 10000,
       factor: 2,
     },
   },

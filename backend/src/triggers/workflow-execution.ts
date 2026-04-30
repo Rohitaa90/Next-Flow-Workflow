@@ -376,19 +376,21 @@ async function executeProcessingNodeDirect(
       } else {
         const sanitizeFail = (val: string) => String(val).replace(/[\n\r]/g, ' ');
       const sanitizeErr = (val: string) => String(val).replace(/[\n\r]/g, ' ');
-      console.error(`[Workflow Task] Node ${sanitizeFail(nodeId)} failed: ${sanitizeErr(taskOutput.error || '')}`);
+      const errorMsg = 'error' in taskOutput ? taskOutput.error : 'Task failed';
+      console.error(`[Workflow Task] Node ${sanitizeFail(nodeId)} failed: ${sanitizeErr(errorMsg || '')}`);
         return {
           nodeId,
           nodeType,
           status: 'error',
-          errorMessage: taskOutput.error || 'Task failed',
+          errorMessage: errorMsg || 'Task failed',
           duration,
           startTime: new Date(Date.now() - duration),
           endTime: new Date(),
         };
       }
     } else {
-      throw new Error(taskHandle.error || 'Task execution failed');
+      const errorMsg = taskHandle && 'error' in taskHandle ? String(taskHandle.error || 'Task execution failed') : 'Task execution failed';
+      throw new Error(errorMsg);
     }
   } catch (error) {
     const duration = Date.now() - startTime;

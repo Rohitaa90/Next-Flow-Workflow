@@ -105,12 +105,15 @@ async function callGeminiAPI(input: LLMTaskInput, provider: any) {
 
   const response = result.response.text();
 
+  // Safely access usageMetadata (may not exist in all response types)
+  const usageMetadata = (result.response as any).usageMetadata;
+
   return {
     success: true,
     output: response,
     model: provider.model,
-    inputTokens: result.response.usageMetadata?.promptTokenCount || 0,
-    outputTokens: result.response.usageMetadata?.candidatesTokenCount || 0,
+    inputTokens: usageMetadata?.promptTokenCount || 0,
+    outputTokens: usageMetadata?.candidatesTokenCount || 0,
   };
 }
 

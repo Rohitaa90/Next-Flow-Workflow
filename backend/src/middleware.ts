@@ -14,29 +14,3 @@ export const config = {
     '/(api|trpc)(.*)',
   ],
 };
-
-/**
- * Helper to get authenticated user or throw error
- */
-export async function getAuthenticatedUser() {
-  const { userId, sessionId } = await auth();
-
-  if (!userId) {
-    throw new Error('Unauthorized: User not authenticated');
-  }
-
-  return { userId, sessionId };
-}
-
-/**
- * Middleware for protected API routes
- */
-export async function withAuth(request: NextRequest) {
-  const { userId } = await auth();
-
-  if (!userId) {
-    return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
-  }
-
-  return userId;
-}

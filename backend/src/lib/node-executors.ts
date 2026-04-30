@@ -3,7 +3,7 @@
  * Handles execution of different node types via Trigger.dev tasks
  */
 
-import { NodeExecutionResult } from './schema';
+import { NodeExecutionResult, NodeType } from './schema';
 import { generateLLMResponse, generateLLMResponseImpl } from '@/triggers/llm';
 import { cropImageTask, cropImageImpl } from '@/triggers/crop-image';
 import { extractFrameTask, extractFrameImpl } from '@/triggers/extract-frame';
@@ -47,12 +47,12 @@ export async function executeLLMNode(
           endTime: new Date(),
         };
       } else {
-        const errorMsg = taskOutput.error || 'LLM task failed';
+        const errorMsg = !taskOutput.success && 'error' in taskOutput ? (taskOutput as { error: string }).error : 'LLM task failed';
         console.error(`[LLM Executor] Task error:`, errorMsg);
         return {
           nodeId,
           nodeType: 'runLLM',
-          status: 'error',
+          status: 'failed',
           errorMessage: errorMsg,
           duration,
           startTime: new Date(Date.now() - duration),
@@ -60,7 +60,7 @@ export async function executeLLMNode(
         };
       }
     } else {
-      throw new Error(handle.error || 'Task execution failed');
+      throw new Error('Task execution failed');
     }
   } catch (error) {
     const duration = Date.now() - startTime;
@@ -96,7 +96,7 @@ export async function executeLLMNode(
     return {
       nodeId,
       nodeType: 'runLLM',
-      status: 'error',
+      status: 'failed',
       errorMessage,
       duration,
       startTime: new Date(Date.now() - duration),
@@ -144,18 +144,19 @@ export async function executeCropImageNode(
           endTime: new Date(),
         };
       } else {
+        const errorMsg = !taskResult.success && 'error' in taskResult ? (taskResult as { error: string }).error : 'Crop task failed';
         return {
           nodeId,
           nodeType: 'cropImage',
-          status: 'error',
-          errorMessage: taskResult.error || 'Crop task failed',
+          status: 'failed',
+          errorMessage: errorMsg,
           duration,
           startTime: new Date(Date.now() - duration),
           endTime: new Date(),
         };
       }
     } else {
-      throw new Error(handle.error || 'Task execution failed');
+      throw new Error('Task execution failed');
     }
   } catch (error) {
     const duration = Date.now() - startTime;
@@ -193,7 +194,7 @@ export async function executeCropImageNode(
     return {
       nodeId,
       nodeType: 'cropImage',
-      status: 'error',
+      status: 'failed',
       errorMessage,
       duration,
       startTime: new Date(Date.now() - duration),
@@ -238,18 +239,19 @@ export async function executeExtractFrameNode(
           endTime: new Date(),
         };
       } else {
+        const errorMsg = !taskResult.success && 'error' in taskResult ? (taskResult as { error: string }).error : 'Extract frame task failed';
         return {
           nodeId,
           nodeType: 'extractFrame',
-          status: 'error',
-          errorMessage: taskResult.error || 'Extract frame task failed',
+          status: 'failed',
+          errorMessage: errorMsg,
           duration,
           startTime: new Date(Date.now() - duration),
           endTime: new Date(),
         };
       }
     } else {
-      throw new Error(handle.error || 'Task execution failed');
+      throw new Error('Task execution failed');
     }
   } catch (error) {
     const duration = Date.now() - startTime;
@@ -284,7 +286,7 @@ export async function executeExtractFrameNode(
     return {
       nodeId,
       nodeType: 'extractFrame',
-      status: 'error',
+      status: 'failed',
       errorMessage,
       duration,
       startTime: new Date(Date.now() - duration),
@@ -299,7 +301,7 @@ export async function executeExtractFrameNode(
  */
 export async function executeNodeWithFallback(
   nodeId: string,
-  nodeType: string,
+  nodeType: NodeType,
   inputs: Record<string, any>
 ): Promise<NodeExecutionResult> {
   try {
@@ -323,7 +325,7 @@ export async function executeNodeWithFallback(
     return {
       nodeId,
       nodeType,
-      status: 'error',
+      status: 'failed',
       errorMessage,
       duration: 0,
       startTime: new Date(),
