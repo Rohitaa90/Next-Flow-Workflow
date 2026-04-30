@@ -38,6 +38,9 @@
   "engines": {
     "node": ">=18"
   },
+  "overrides": {
+    "eslint": "^8.56.0"
+  },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"
   }
