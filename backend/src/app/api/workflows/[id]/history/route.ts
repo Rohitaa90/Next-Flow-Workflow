@@ -157,7 +157,7 @@ export const GET = withAuthAndErrorHandling(async (userId, request, context: any
     console.log(`[History] Fetching page ${sanitizePage(page)}, limit ${sanitizeLimit(limit)}, skip ${sanitizeSkip(skip)}`);
 
     // Get runs with retry - separate queries to handle partial failures
-    let runs = [];
+    let runs: any[] = [];
     let total = 0;
 
     try {
