@@ -140,6 +140,17 @@ export const POST = withAuthAndErrorHandling(async (userId, request, context: an
     const sanitizeEdges = (edges: any[]) => edges.map((e: any) => `${String(e.source).replace(/[\n\r]/g, ' ')}->${String(e.target).replace(/[\n\r]/g, ' ')}`).join(', ');
     console.log(`[Execute] Workflow nodes: ${sanitizeNodes(nodes)}`);
     console.log(`[Execute] Workflow edges: ${sanitizeEdges(edges)}`);
+    
+    // Log node data for debugging
+    nodes.forEach((node: any) => {
+      if (node.type === 'runLLM') {
+        console.log(`[Execute] LLM Node ${node.id} data:`, {
+          systemPrompt: node.data?.systemPrompt,
+          userMessage: node.data?.userMessage,
+          images: node.data?.images
+        });
+      }
+    });
 
     // Create execution engine
     const engine = new WorkflowExecutionEngine(nodes, edges);

@@ -238,16 +238,22 @@ export class WorkflowExecutionEngine {
           }
         } else if (outputType === 'text') {
           // For LLM node, check target handle to distinguish system_prompt vs user_message
-          if (targetHandle === 'system_prompt' || targetHandle === 'systemPrompt') {
-            connectedInputs.systemPrompt = sourceResult.output;
-          } else if (targetHandle === 'user_message' || targetHandle === 'userMessage') {
-            connectedInputs.userMessage = sourceResult.output;
-          } else {
-            // Default: use as userMessage
-            connectedInputs.userMessage = sourceResult.output;
+          // Only override if output is not empty
+          const textOutput = sourceResult.output;
+          if (textOutput && typeof textOutput === 'string' && textOutput.trim()) {
+            if (targetHandle === 'system_prompt' || targetHandle === 'systemPrompt') {
+              connectedInputs.systemPrompt = textOutput;
+            } else if (targetHandle === 'user_message' || targetHandle === 'userMessage') {
+              connectedInputs.userMessage = textOutput;
+            } else {
+              // Default: use as userMessage
+              connectedInputs.userMessage = textOutput;
+            }
           }
         } else if (outputType === 'video') {
-          connectedInputs.videoUrl = sourceResult.output;
+          if (sourceResult.output) {
+            connectedInputs.videoUrl = sourceResult.output;
+          }
         }
       }
     }

@@ -130,7 +130,7 @@ async function pollWorkflowResults(
       }
 
       // Check if execution is complete
-      if (data.status === 'completed' || data.status === 'failed') {
+      if (data.status === 'success' || data.status === 'completed' || data.status === 'failed' || data.status === 'partial') {
         console.log('[Poll] Execution complete with status:', data.status);
         return result;
       }

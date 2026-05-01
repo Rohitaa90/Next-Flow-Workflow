@@ -660,7 +660,22 @@ export const FlowCanvas = () => {
                    }
 
                    let id = workflowId;
-                   if (!id) {
+                   
+                   // Always save current state before execution to capture latest node data
+                   if (id) {
+                     // Quick save without fetching - just update with current state
+                     const workflow = await workflowsApi.get(id, await getToken() || undefined);
+                     if (workflow.success && workflow.data) {
+                       const workflowData = workflow.data as any;
+                       await saveWorkflow(
+                         workflowData.name,
+                         workflowData.description,
+                         nodes, // Use current nodes with latest data
+                         edges
+                       );
+                     }
+                   } else {
+                     // No workflow ID - create new workflow
                      const timestamp = new Date().toLocaleTimeString();
                      toast.info('Saving workflow...');
                      const savedWorkflow = await saveWorkflow(
@@ -749,13 +764,13 @@ export const FlowCanvas = () => {
                              nds.map((n) => {
                                const result = nodeResults.find((r: any) => r.nodeId === n.id);
                                if (result) {
-                                 console.log(`[FlowCanvas] Updating node ${n.id} with output:`, result.fullOutput);
+                                 console.log(`[FlowCanvas] Updating node ${n.id} with output:`, result.output);
                                  return {
                                    ...n,
                                    data: {
                                      ...n.data,
                                      executionStatus: result.status === 'success' ? 'success' : 'error',
-                                     output: result.fullOutput,
+                                     output: result.output,
                                      errorMessage: result.errorMessage,
                                    },
                                  };
