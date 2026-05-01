@@ -31,6 +31,7 @@ import { PresetsModal } from './PresetsModal';
 import { ShortcutsModal } from './ShortcutsModal';
 import { SaveWorkflowModal } from './SaveWorkflowModal';
 import { LoadWorkflowModal } from './LoadWorkflowModal';
+import { ExportButton } from './ExportButton';
 import { NodeContextMenu } from './NodeContextMenu';
 import { HistoryPanel } from './HistoryPanel';
 import { Scissors, Undo2, Redo2, Save, Play, History } from 'lucide-react';
@@ -580,19 +581,11 @@ export const FlowCanvas = () => {
         /> */}
         
         <Panel position="top-right" className="flex gap-2">
-           <button
-             onClick={() => {
-               if (reactFlowInstance && nodes.length > 0) {
-                 reactFlowInstance.fitView({ padding: 0.15, duration: 500 });
-               } else if (nodes.length === 0) {
-                 toast.info('Add nodes to fit view');
-               }
-             }}
-             className="px-3 py-2 bg-[#262626] hover:bg-[#333333] text-[#F6F6F6] text-xs font-semibold rounded transition-all"
-             title="Fit View"
-           >
-             ⛶
-           </button>
+           <ExportButton 
+             nodes={nodes}
+             edges={edges}
+             workflowName={workflowId ? `Workflow ${workflowId}` : undefined}
+           />
            <button 
              onClick={async () => {
                try {
