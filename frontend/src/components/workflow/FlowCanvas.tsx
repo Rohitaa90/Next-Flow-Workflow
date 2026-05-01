@@ -135,10 +135,7 @@ export const FlowCanvas = () => {
       toast.info(`Running node ${nodeId}...`);
 
       // Call execute with scope: 'single'
-      const token = await getToken();
-      if (!token) throw new Error('Not authenticated');
-
-      const response = await workflowsApi.execute(workflowId, 'single', token, [nodeId]);
+      const response = await workflowsApi.execute(workflowId, 'single', getToken, [nodeId]);
 
       if (!response.success) {
         throw new Error(response.error || 'Failed to execute node');
@@ -696,10 +693,7 @@ export const FlowCanvas = () => {
                    
                    toast.info(`Executing ${selectedNodeIds.length} selected node(s)...`);
                    
-                   const token = await getToken();
-                   if (!token) throw new Error('Not authenticated');
-
-                   const response = await workflowsApi.execute(id, 'partial', token, selectedNodeIds);
+                   const response = await workflowsApi.execute(id, 'partial', getToken, selectedNodeIds);
 
                    if (!response.success) {
                      throw new Error(response.error || 'Failed to execute selected nodes');
