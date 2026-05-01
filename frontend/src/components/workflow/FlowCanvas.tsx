@@ -716,8 +716,14 @@ export const FlowCanvas = () => {
                      }
 
                      try {
+                       const pollToken = await getToken();
+                       if (!pollToken) {
+                         toast.error('Authentication expired');
+                         return;
+                       }
+                       
                        const historyResponse = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/workflows/${id}/history`, {
-                         headers: { Authorization: `Bearer ${token}` },
+                         headers: { Authorization: `Bearer ${pollToken}` },
                        });
                        
                        if (!historyResponse.ok) throw new Error('Failed to fetch history');
