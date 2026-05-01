@@ -183,7 +183,7 @@ export const workflowsApi = {
     const startResult = await apiRequest(`/api/workflows/${id}/execute`, {
       method: 'POST',
       body: { scope, nodeIds },
-    }, token);
+    }, token || undefined);
 
     console.log('[Execute] Start result:', startResult);
 
