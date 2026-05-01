@@ -664,6 +664,9 @@ export const FlowCanvas = () => {
                    // Always save current state before execution to capture latest node data
                    if (id) {
                      // Quick save without fetching - just update with current state
+                     console.log('[FlowCanvas] Saving current node state before execution');
+                     console.log('[FlowCanvas] Nodes to save:', nodes.map(n => ({ id: n.id, type: n.type, data: n.data })));
+                     
                      const workflow = await workflowsApi.get(id, await getToken() || undefined);
                      if (workflow.success && workflow.data) {
                        const workflowData = workflow.data as any;
@@ -673,6 +676,7 @@ export const FlowCanvas = () => {
                          nodes, // Use current nodes with latest data
                          edges
                        );
+                       console.log('[FlowCanvas] State saved successfully');
                      }
                    } else {
                      // No workflow ID - create new workflow
