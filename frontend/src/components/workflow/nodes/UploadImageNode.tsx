@@ -54,7 +54,8 @@ export const UploadImageNode = React.memo(({ id, data, selected, executionStatus
           
           console.log('[Upload] Attempting upload to backend...');
           
-          const response = await fetch('http://localhost:3001/api/upload', {
+          const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+          const response = await fetch(`${apiUrl}/api/upload`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
