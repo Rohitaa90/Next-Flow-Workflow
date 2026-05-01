@@ -30,14 +30,11 @@ export function useSingleNodeExecution() {
     setError(null);
 
     try {
-      const token = await getToken();
-      if (!token) throw new Error('Not authenticated - please sign in');
-
       // Call execute endpoint with scope: 'single'
       const response = await workflowsApi.execute(
         workflowId,
         'single',
-        token,
+        getToken, // Pass the function, not the token string
         [nodeId],
         undefined
       );
